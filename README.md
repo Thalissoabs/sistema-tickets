@@ -60,6 +60,9 @@ docker compose run --rm seed   # demo users + tickets, first run only
 - Override host ports with `DB_PORT`, `API_PORT` and `WEB_PORT`.
 - The compose file uses a local development JWT secret and
   `COOKIE_SECURE=false`; set both properly before exposing it over the internet.
+- If the local dev database is already using port 5439, run the stack under a
+  separate project and port to avoid sharing the volume:
+  `DB_PORT=5440 docker compose -p sistema-tickets-stack up -d --build`.
 
 ### E2E
 
