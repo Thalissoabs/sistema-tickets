@@ -34,6 +34,27 @@ npm run dev
 
 API: http://localhost:3001 · health: `GET /health`
 
+### Web
+
+```bash
+cd web
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Web: http://localhost:5173
+
+### Demo accounts
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@tickets.local` | `Admin123!` |
+| Agent | `agent@tickets.local` | `Agent123!` |
+| Requester | `requester@tickets.local` | `Requester123!` |
+
+These are seed-only credentials; never reuse them outside local development.
+
 ## Scripts (api)
 
 | Script | What it does |

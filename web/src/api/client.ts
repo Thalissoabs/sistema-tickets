@@ -1,0 +1,176 @@
+import type {
+  Activity,
+  Comment,
+  CreateTicketInput,
+  Paginated,
+  Stats,
+  Ticket,
+  TicketFilters,
+  UpdateTicketInput,
+  User,
+} from "../types";
+
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001/api/v1";
+
+let accessToken: string | null = null;
+let refreshPromise: Promise<User | null> | null = null;
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  try {
+    const body = (await response.json()) as {
+      error?: { code?: string; message?: string; details?: unknown };
+    };
+    return new ApiError(
+      response.status,
+      body.error?.code ?? "UNKNOWN",
+      body.error?.message ?? `Request failed with ${response.status}`,
+      body.error?.details,
+    );
+  } catch {
+    return new ApiError(response.status, "UNKNOWN", `Request failed with ${response.status}`);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set("Content-Type", "application/json");
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+
+  if (response.status === 401 && retry && !path.startsWith("/auth/")) {
+    const user = await refreshSession();
+    if (user) return request<T>(path, init, false);
+  }
+
+  if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export async function login(email: string, password: string): Promise<User> {
+  const data = await request<{ accessToken: string; user: User }>(
+    "/auth/login",
+    { method: "POST", body: JSON.stringify({ email, password }) },
+    false,
+  );
+  accessToken = data.accessToken;
+  return data.user;
+}
+
+export async function refreshSession(): Promise<User | null> {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        accessToken = null;
+        return null;
+      }
+      const data = (await response.json()) as { accessToken: string; user: User };
+      accessToken = data.accessToken;
+      return data.user;
+    } catch {
+      accessToken = null;
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await request<void>("/auth/logout", { method: "POST" }, false);
+  } finally {
+    accessToken = null;
+  }
+}
+
+export async function listTickets(filters: TicketFilters = {}): Promise<Paginated<Ticket>> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const query = params.toString();
+  return request<Paginated<Ticket>>(`/tickets${query ? `?${query}` : ""}`);
+}
+
+export async function getTicket(id: string): Promise<Ticket> {
+  const data = await request<{ ticket: Ticket }>(`/tickets/${id}`);
+  return data.ticket;
+}
+
+export async function createTicket(input: CreateTicketInput): Promise<Ticket> {
+  const data = await request<{ ticket: Ticket }>("/tickets", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return data.ticket;
+}
+
+export async function updateTicket(id: string, input: UpdateTicketInput): Promise<Ticket> {
+  const data = await request<{ ticket: Ticket }>(`/tickets/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  return data.ticket;
+}
+
+export async function listComments(ticketId: string): Promise<Comment[]> {
+  const data = await request<{ comments: Comment[] }>(`/tickets/${ticketId}/comments`);
+  return data.comments;
+}
+
+export async function addComment(ticketId: string, body: string): Promise<Comment> {
+  const data = await request<{ comment: Comment }>(`/tickets/${ticketId}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+  return data.comment;
+}
+
+export async function listActivity(ticketId: string): Promise<Activity[]> {
+  const data = await request<{ activities: Activity[] }>(`/tickets/${ticketId}/activity`);
+  return data.activities;
+}
+
+export async function listAssignableUsers(): Promise<User[]> {
+  const data = await request<{ users: User[] }>("/users");
+  return data.users.filter((user) => user.role === "AGENT" || user.role === "ADMIN");
+}
+
+export async function getStats(): Promise<Stats> {
+  const data = await request<{ stats: Stats }>("/tickets/stats");
+  return data.stats;
+}
