@@ -5,8 +5,9 @@ automática (axe-core no navegador real) e checagens manuais de teclado/contrast
 
 ## Resultado da auditoria automática
 
-Ferramenta: **axe-core 4.x**, injetado no Chrome que roda o app em `localhost`.
-Telas auditadas em 26/11/2026, com a API e o Vite em execução:
+Ferramenta: **axe-core 4.10.3**, injetado no Chrome que roda o app. Telas
+auditadas em 26/11/2026: login e admin contra o stack Docker, e as demais com a
+API e o Vite em execução.
 
 | Tela | Rota | Violações |
 |---|---|---|
@@ -16,6 +17,13 @@ Telas auditadas em 26/11/2026, com a API e o Vite em execução:
 | Detalhe do ticket | `/tickets/:id` | 0 |
 | Novo ticket | `/tickets/new` | 0 |
 | Página não encontrada | `/nope` | 0 |
+| Usuários (admin) | `/admin/users` | 0 |
+| Usuários (admin, 390 px) | `/admin/users` | 0 |
+| Branding (admin) | `/admin/settings` | 0 |
+| Branding (admin, 390 px) | `/admin/settings` | 0 |
+
+O script `web/scripts/axe-admin.mjs` cobre login e as telas de admin em desktop
+e mobile (`npm run audit:axe`), com login real como ADMIN.
 
 Correções aplicadas a partir dos achados:
 
@@ -42,14 +50,16 @@ Correções aplicadas a partir dos achados:
 
 ## Como repetir
 
-1. Suba API (`:3001`) e web (`:5173`).
-2. No console do navegador, carregue o axe:
-   ```js
-   const s = document.createElement("script");
-   s.src = "https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js";
-   document.head.appendChild(s);
-   ```
-3. Rode `await axe.run()` e inspecione `violations`.
+```bash
+# stack Docker em :8080
+cd web
+npm run audit:axe
+```
+
+O script abre o login, autentica como ADMIN, percorre `/admin/users` e
+`/admin/settings` em 1280×900 e 390×844 e falha com exit 1 se houver violação.
+Para as seis telas originais, o procedimento manual é carregar o axe no console e
+rodar `await axe.run()`.
 
 ## Limitações conhecidas
 

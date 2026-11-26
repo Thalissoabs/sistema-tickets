@@ -44,6 +44,8 @@ admins, and an attacker with a stolen access or refresh token.
 | Logs | pino redacts authorization, cookies, passwords and tokens |
 | CSV | Formula prefixes are escaped; export capped at 5,000 rows |
 | Audit | Ticket mutation + activity row in the same transaction; closed tickets immutable |
+| Admin users | Role/active changes and password resets require ADMIN; cannot remove own admin access or the last active admin; changes revoke sessions |
+| Uploads | PNG/JPEG/WebP by magic bytes, 2 MB limit, SVG rejected, generated filenames, `nosniff`, public only for the logo |
 | Secrets | `.env` ignored; `.env.example` has placeholders only; JWT secret length enforced |
 
 ## Findings from the 2026-11-26 review
@@ -63,6 +65,11 @@ admins, and an attacker with a stolen access or refresh token.
 6. **The Swagger init script had an invalid literal** and the OpenAPI server
    pointed at `localhost:3001`. The script is valid and the server is `/`
    (current host), so Try-it-out works behind nginx.
+7. **Branding uploads** validate magic bytes instead of trusting the multipart
+   Content-Type, reject SVG (script vector), cap at 2 MB and serve generated
+   filenames with `X-Content-Type-Options: nosniff`.
+8. **Admin user management** cannot demote/deactivate the acting admin or remove
+   the last active admin; role changes and password resets revoke refresh tokens.
 
 ### Accepted / mitigated
 
@@ -82,14 +89,17 @@ admins, and an attacker with a stolen access or refresh token.
    passphrases; until then, document the limit for admins.
 4. **In-memory rate limits.** Effective per API process; scale-out needs Redis or
    edge rate limiting. Login is also limited per IP, so shared NATs share a bucket.
-5. **No MFA, password reset or e-mail verification.** Public registration is
-   therefore opt-in; invite-only user management is the recommended production
-   mode until those flows exist.
+5. **No MFA, self-service password reset or e-mail verification.** Admins can
+   reset passwords from `/admin/users`; public registration remains opt-in until
+   those flows exist.
 6. **No CSP on the SPA.** The web container sends the headers above but not a
    Content-Security-Policy, because the Swagger UI proxied under `/api/` needs
    its own policy. Add a strict SPA CSP when the docs path is separated.
 7. **HSTS is not set by the app.** Terminate TLS at the proxy and add HSTS there;
    see `docs/DEPLOY.md`.
+8. **The logo volume is only as protected as the host.** Anyone with host access
+   can replace the file; keep the volume permissions private and include it in
+   backups. Multi-replica deployments need shared storage (ADR 0006).
 
 ## Secret handling
 

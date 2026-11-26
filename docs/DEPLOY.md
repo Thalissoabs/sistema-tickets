@@ -19,6 +19,7 @@ them to the internet unchanged.
 | `LOGIN_RATE_LIMIT_MAX` | no | `5` (raise only with a shared limiter) |
 | `ENABLE_API_DOCS` | no | `false` |
 | `ALLOW_PUBLIC_REGISTRATION` | no | `false` (enable only for self-service signup) |
+| `UPLOAD_DIR` | no | `/app/uploads` (must match the mounted volume) |
 | `LOG_LEVEL` | no | `info` |
 | `SEED_*` | no | never set in production |
 
@@ -96,17 +97,26 @@ rate limiting use the proxy IP or trust a spoofed header.
 - Swagger (`/api/v1/docs`) is disabled in production; if you enable it
   temporarily, it needs the API CSP and unpkg access.
 
-## Database backups
+## Database and logo backups
 
-Take a backup **before every migration** and keep an off-host copy.
+Take a database backup **before every migration** and keep an off-host copy.
+The logo lives on the uploads volume, so back it up in the same run.
 
 ```bash
-# Compose
+# Compose: database
 docker compose exec -T db pg_dump -U tickets -d tickets -Fc > "tickets-$(date +%F-%H%M).dump"
+
+# Compose: uploads volume
+docker run --rm -v sistema-tickets_uploads_data:/data -v "$PWD":/backup alpine \
+  tar czf "/backup/uploads-$(date +%F-%H%M).tgz" -C /data .
 
 # Managed PostgreSQL
 pg_dump "$DATABASE_URL" -Fc -f "tickets-$(date +%F-%H%M).dump"
 ```
+
+For a native deployment, archive `UPLOAD_DIR` with the same retention as the
+database. The volume name depends on the Compose project (`-p`), so check
+`docker volume ls` first.
 
 Restore drill (on a separate database, never first on production):
 
@@ -171,9 +181,11 @@ confirm the refresh cookie survives a page reload.
 - [ ] `CORS_ORIGINS` contains only the production origin
 - [ ] `ENABLE_API_DOCS=false` and `ALLOW_PUBLIC_REGISTRATION=false`
 - [ ] Admin created with `create-admin`; demo seed not run
+- [ ] Company name/logo configured in `/admin/settings` (optional)
 - [ ] Migrations applied and recorded
 - [ ] Backup taken and a restore drill completed
 - [ ] Only 443 exposed; API/DB ports private
 - [ ] Healthchecks and log shipping working
+- [ ] Uploads volume mounted and included in backups
 - [ ] Smoke checks and browser flow passed
 - [ ] Security review in `SECURITY.md` acknowledged

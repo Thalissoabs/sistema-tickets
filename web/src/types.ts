@@ -11,6 +11,17 @@ export interface User {
   createdAt?: string;
 }
 
+export interface ManagedUser extends User {
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface Branding {
+  companyName: string;
+  logoUrl: string | null;
+  logoMime: string | null;
+}
+
 export interface UserSummary {
   id: string;
   name: string;

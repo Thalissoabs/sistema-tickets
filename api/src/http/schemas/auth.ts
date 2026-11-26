@@ -8,6 +8,8 @@ const passwordSchema = z.string().superRefine((value, ctx) => {
   }
 });
 
+export { passwordSchema };
+
 const emailSchema = z.string().trim().toLowerCase().email().max(254);
 
 export const registerSchema = z.object({

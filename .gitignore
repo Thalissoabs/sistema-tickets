@@ -7,6 +7,8 @@ coverage/
 *.log
 .DS_Store
 api/prisma/*.db
+api/uploads/
+api/test-uploads/
 web/tsconfig.tsbuildinfo
 playwright-report/
 test-results/

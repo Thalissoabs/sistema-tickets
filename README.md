@@ -2,7 +2,7 @@
 
 Helpdesk ticket management — a production-shaped full-stack application.
 
-**Status:** v1 complete — API, SPA, dashboard, Docker, E2E and CI.
+**Status:** v1 complete — API, SPA, dashboard, admin users, company branding, Docker, E2E and CI.
 
 ## Stack
 
@@ -66,6 +66,7 @@ docker compose run --rm seed   # demo users + tickets, first run only
 - Web: http://localhost:8080
 - API: http://localhost:3002
 - Migrations run automatically in the `migrate` service before the API starts.
+- The API stores uploaded logos in the `uploads_data` volume; back it up with the database.
 - Override host ports with `DB_PORT`, `API_PORT` and `WEB_PORT`.
 - The compose file uses a local development JWT secret, HTTP cookies,
   public registration and API docs for the demo; production settings are in
@@ -84,12 +85,17 @@ E2E_BASE_URL=http://localhost:5173 npm run e2e   # or the Vite dev server
 ```
 
 The suite covers the staff dashboard, the requester → admin → requester flow
-(create, assign, status change, comment), role-based access and login validation.
+(create, assign, status change, comment), admin user management, company
+branding, role-based access and login validation.
 
 ### Frontend
 
 - Staff dashboard at `/dashboard`: totals, overdue count, average resolution,
   status breakdown with links, response targets and the next deadlines.
+- Admin area: `/admin/users` (create, edit role, activate/deactivate, reset
+  password) and `/admin/settings` (company name and logo).
+- Company branding is public: name and logo appear on the sign-in page,
+  navigation, footer and favicon.
 - Ticket list and detail, comments, history, role-aware actions, CSV export.
 - Tables become labelled cards below 640 px; keyboard navigation and focus
   states are covered.
@@ -131,7 +137,18 @@ Base: `http://localhost:3001/api/v1`
 | POST | `/auth/logout` | cookie | Revokes the refresh token |
 | GET | `/auth/me` | Bearer | Current user |
 | POST | `/users` | ADMIN | Creates a user with any role |
-| GET | `/users` | ADMIN/AGENT | Lists active users (optional `?role=`) |
+| GET | `/users` | ADMIN/AGENT | Lists active users; admins can add `?includeInactive=true` |
+| PATCH | `/users/:id` | ADMIN | Updates name, role or active state |
+| POST | `/users/:id/password` | ADMIN | Resets the password and revokes sessions |
+
+### Branding
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| GET | `/branding` | public | Company name and logo metadata |
+| GET | `/branding/logo` | public | Logo bytes (PNG, JPEG or WebP) |
+| PUT | `/branding` | ADMIN | Updates the name and/or uploads a logo (multipart, ≤2 MB) |
+| DELETE | `/branding/logo` | ADMIN | Removes the logo |
 
 ### Tickets
 
@@ -177,9 +194,9 @@ Web tests and E2E:
 
 ```bash
 cd web
-npm test          # 15 component/unit tests
-npm run e2e       # 4 Playwright flows (compose stack required)
+npm test          # 20 component/unit tests
+npm run e2e       # 5 Playwright flows (compose stack required)
 ```
 
-Current evidence: **65 API tests**, **15 web tests**, **4 E2E flows**, axe clean
-on six screens (`docs/ACESSIBILIDADE.md`).
+Current evidence: **74 API tests**, **20 web tests**, **5 E2E flows**, axe clean
+on 10 screens (`docs/ACESSIBILIDADE.md`).

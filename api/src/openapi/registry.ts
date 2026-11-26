@@ -3,7 +3,8 @@ import { z } from "zod";
 
 extendZodWithOpenApi(z);
 import { loginSchema, registerSchema } from "../http/schemas/auth.js";
-import { createUserSchema } from "../http/schemas/user.js";
+import { createUserSchema, listUsersQuerySchema, resetPasswordSchema, updateUserSchema } from "../http/schemas/user.js";
+import { brandingUpdateSchema } from "../http/schemas/branding.js";
 import {
   createTicketSchema,
   exportQuerySchema,
@@ -45,6 +46,8 @@ const User = registry.register(
     email: z.string().email(),
     name: z.string(),
     role: Role,
+    isActive: z.boolean().optional(),
+    createdAt: z.string().datetime().optional(),
   }),
 );
 
@@ -174,9 +177,9 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/users",
   tags: ["Users"],
-  summary: "List active users",
+  summary: "List active users, or all users for admins",
   security: [{ bearerAuth: [] }],
-  request: { query: z.object({ role: Role.optional() }) },
+  request: { query: listUsersQuerySchema },
   responses: {
     200: { description: "Users", content: json(z.object({ users: z.array(User) })) },
     403: errorResponse("Requires ADMIN or AGENT"),
@@ -194,6 +197,111 @@ registry.registerPath({
     201: { description: "User created", content: json(z.object({ user: User })) },
     403: errorResponse("Requires ADMIN"),
     409: errorResponse("Email already registered"),
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/users/{id}",
+  tags: ["Users"],
+  summary: "Update a user's name, role or active state",
+  security: [{ bearerAuth: [] }],
+  request: { params: idParams, body: { content: json(updateUserSchema) } },
+  responses: {
+    200: { description: "Updated user", content: json(z.object({ user: User })) },
+    403: errorResponse("Requires ADMIN"),
+    404: errorResponse("User not found"),
+    409: errorResponse("Cannot remove the last active admin or your own access"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/users/{id}/password",
+  tags: ["Users"],
+  summary: "Reset a user's password and revoke their sessions",
+  security: [{ bearerAuth: [] }],
+  request: { params: idParams, body: { content: json(resetPasswordSchema) } },
+  responses: {
+    204: { description: "Password reset" },
+    403: errorResponse("Requires ADMIN"),
+    404: errorResponse("User not found"),
+    422: errorResponse("Validation error"),
+  },
+});
+
+const Branding = registry.register(
+  "Branding",
+  z.object({
+    companyName: z.string(),
+    logoUrl: z.string().nullable(),
+    logoMime: z.string().nullable(),
+  }),
+);
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/branding",
+  tags: ["Branding"],
+  summary: "Public company name and logo metadata",
+  responses: {
+    200: { description: "Branding", content: json(z.object({ branding: Branding })) },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/branding/logo",
+  tags: ["Branding"],
+  summary: "Public company logo",
+  responses: {
+    200: {
+      description: "Logo image",
+      content: {
+        "image/png": { schema: z.string() },
+        "image/jpeg": { schema: z.string() },
+        "image/webp": { schema: z.string() },
+      },
+    },
+    404: errorResponse("No logo uploaded"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/branding",
+  tags: ["Branding"],
+  summary: "Update the company name and upload a logo",
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      content: {
+        "multipart/form-data": {
+          schema: z.object({
+            companyName: brandingUpdateSchema.shape.companyName,
+            logo: z.any().openapi({ type: "string", format: "binary" }),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: { description: "Updated branding", content: json(z.object({ branding: Branding })) },
+    403: errorResponse("Requires ADMIN"),
+    413: errorResponse("Logo larger than 2 MB"),
+    422: errorResponse("Invalid logo or company name"),
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/branding/logo",
+  tags: ["Branding"],
+  summary: "Remove the company logo",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: "Logo removed", content: json(z.object({ branding: Branding })) },
+    403: errorResponse("Requires ADMIN"),
   },
 });
 
@@ -357,6 +465,7 @@ export const openApiDocument = new OpenApiGeneratorV3(registry.definitions).gene
   tags: [
     { name: "Auth", description: "Registration, login and token rotation" },
     { name: "Users", description: "User administration" },
+    { name: "Branding", description: "Company name and logo" },
     { name: "Tickets", description: "Ticket lifecycle" },
     { name: "Comments", description: "Conversation on a ticket" },
     { name: "Activity", description: "Audit timeline" },

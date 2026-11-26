@@ -1,13 +1,16 @@
 import { Link, NavLink, Outlet, useLocation, Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { useBranding } from "../branding/BrandingContext";
 import { t } from "../i18n/en";
 import { initials } from "../lib/format";
 import type { Role } from "../types";
 import { roleLabel } from "./Badges";
+import { BrandMark } from "./BrandMark";
 
 export function AppShell() {
   const { user, signOut } = useAuth();
+  const { branding } = useBranding();
   if (!user) return null;
 
   return (
@@ -18,16 +21,24 @@ export function AppShell() {
       <header className="header">
         <div className="header__inner">
           <Link to="/" className="brand">
-            <span className="brand__mark" aria-hidden="true">
-              ST
-            </span>
+            <BrandMark />
             <span className="brand__text">
-              <strong>{t("app.name")}</strong>
+              <strong>{branding.companyName}</strong>
               <small>{t("app.tagline")}</small>
             </span>
           </Link>
 
           <nav className="nav" aria-label={t("nav.main")}>
+            {user.role === "ADMIN" ? (
+              <>
+                <NavLink to="/admin/users" className="nav__link">
+                  {t("nav.users")}
+                </NavLink>
+                <NavLink to="/admin/settings" className="nav__link">
+                  {t("nav.settings")}
+                </NavLink>
+              </>
+            ) : null}
             {user.role !== "REQUESTER" ? (
               <NavLink to="/dashboard" className="nav__link">
                 {t("nav.dashboard")}
@@ -62,7 +73,7 @@ export function AppShell() {
 
       <footer className="footer">
         <div className="container footer__inner">
-          <span>{t("app.name")}</span>
+          <span>{branding.companyName}</span>
           <span>{t("app.footer")}</span>
         </div>
       </footer>

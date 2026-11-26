@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell, RequireAuth, RequireRole } from "./components/Layout";
+import { AdminSettingsPage } from "./pages/AdminSettingsPage";
+import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewTicketPage } from "./pages/NewTicketPage";
@@ -37,6 +39,22 @@ export function App() {
         />
         <Route path="tickets/new" element={<NewTicketPage />} />
         <Route path="tickets/:id" element={<TicketDetailPage />} />
+        <Route
+          path="admin/users"
+          element={
+            <RequireRole roles={["ADMIN"]}>
+              <AdminUsersPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="admin/settings"
+          element={
+            <RequireRole roles={["ADMIN"]}>
+              <AdminSettingsPage />
+            </RequireRole>
+          }
+        />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Prisma } from "@prisma/client";
+import { MulterError } from "multer";
 import { ZodError } from "zod";
 import { isAppError } from "../errors.js";
 import { logger } from "../../infra/logger.js";
@@ -15,6 +16,18 @@ export function errorHandler(
   if (error instanceof SyntaxError && "body" in error) {
     res.status(400).json({
       error: { code: "INVALID_JSON", message: "Request body is not valid JSON" },
+      requestId,
+    });
+    return;
+  }
+
+  if (error instanceof MulterError) {
+    const tooLarge = error.code === "LIMIT_FILE_SIZE";
+    res.status(tooLarge ? 413 : 422).json({
+      error: {
+        code: tooLarge ? "PAYLOAD_TOO_LARGE" : "UPLOAD_ERROR",
+        message: tooLarge ? "Logo must be 2 MB or smaller" : error.message,
+      },
       requestId,
     });
     return;

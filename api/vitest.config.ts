@@ -11,6 +11,7 @@ export default defineConfig({
       JWT_EXPIRES_IN: "15m",
       REFRESH_TOKEN_DAYS: "7",
       CORS_ORIGINS: "http://localhost:5173",
+      UPLOAD_DIR: "test-uploads",
     },
     globalSetup: ["./tests/global-setup.ts"],
     fileParallelism: false,

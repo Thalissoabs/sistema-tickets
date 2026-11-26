@@ -45,8 +45,11 @@ services:
       LOGIN_RATE_LIMIT_MAX: 30
       ENABLE_API_DOCS: "true"
       ALLOW_PUBLIC_REGISTRATION: "true"
+      UPLOAD_DIR: /app/uploads
     ports:
       - "${API_PORT:-3002}:3001"
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -114,3 +117,4 @@ services:
 
 volumes:
   tickets_data:
+  uploads_data:

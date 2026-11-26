@@ -42,6 +42,7 @@ API on `:3001`, with CORS restricted to the Vite origin.
 | Database | PostgreSQL `:5439` | PostgreSQL `:5432`, published as `:5440` |
 | Migrations | `prisma migrate dev` | one-shot `migrate` service |
 | Seed | `npm run prisma:seed` | `docker compose run --rm seed` |
+| Logo storage | `api/uploads/` | `uploads_data` volume mounted at `/app/uploads` |
 
 The API is stateless apart from PostgreSQL: access tokens are signed, refresh
 tokens are rows. Any number of API replicas can share the database, but the
@@ -52,15 +53,16 @@ current rate limiter is in-memory per process (see known limits).
 ```
 api/src/
   domain/        SLA, status machine, password policy, CSV escaping — no I/O
-  application/   auth, ticket and comment use cases; Prisma transactions
+  application/   auth, ticket, comment, user and branding use cases; Prisma transactions
   http/          Express app, routes, schemas, middleware, error mapping
   infra/         config, Prisma client, logger, password/token helpers
   openapi/       registry that generates the OpenAPI 3.0 document
 web/src/
   api/           typed fetch client, token refresh, ApiError
   auth/          AuthContext (access token in memory)
-  components/    layout, badges, states, forms, timeline
-  pages/         login, list, detail, create, dashboard, 404
+  branding/      public company name/logo context and favicon
+  components/    layout, brand mark, badges, states, forms, timeline
+  pages/         login, list, detail, create, dashboard, admin users/settings, 404
   lib/           formatting and dashboard helpers
   i18n/          key-based English strings
 ```
@@ -170,6 +172,7 @@ erDiagram
 | `tickets` | Requests | `number` autoincrement → `TK-0001`, `status`, `priority`, `category`, `due_at`, `resolved_at`, `closed_at` |
 | `comments` | Conversation | `ticket_id`, `author_id`, `body` |
 | `activity_logs` | Audit trail | `action`, `from_value`, `to_value`, `metadata` JSON |
+| `app_settings` | Singleton deployment settings | `company_name`, `logo_file_name`, `logo_mime`, `logo_updated_at` |
 
 Indexes cover `tickets(status, priority)`, `due_at`, `assigned_to_id`,
 `created_by_id`, `comments(ticket_id, created_at)` and
@@ -186,7 +189,8 @@ production (`ENABLE_API_DOCS`).
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/register` (optional), `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
-| Users | `GET /users`, `POST /users` |
+| Users | `GET /users`, `POST /users`, `PATCH /users/:id`, `POST /users/:id/password` |
+| Branding | `GET /branding`, `GET /branding/logo`, `PUT /branding`, `DELETE /branding/logo` |
 | Tickets | `GET/POST /tickets`, `GET/PATCH /tickets/:id`, `GET /tickets/stats`, `GET /tickets/export.csv` |
 | Collaboration | `GET/POST /tickets/:id/comments`, `GET /tickets/:id/activity` |
 | Ops | `GET /health`, `GET /health/ready` |
@@ -196,7 +200,10 @@ production (`ENABLE_API_DOCS`).
 - React 19 + React Router 7, CSS custom properties, no UI framework.
 - Access token lives in module memory; page reload calls `/auth/refresh` and
   restores the session from the httpOnly cookie.
-- `RequireAuth` gates the shell; `RequireRole` protects `/dashboard`.
+- `RequireAuth` gates the shell; `RequireRole` protects `/dashboard` and the
+  admin routes `/admin/users` and `/admin/settings`.
+- Branding is loaded once from the public `/branding` endpoint; the company name
+  and logo flow into the login page, navigation, footer and favicon.
 - All API errors become `ApiError` with status/code, so pages can distinguish
   validation, auth and generic failures.
 - Strings live in `src/i18n/en.ts` behind `t(key, vars)`, ready for a second locale.
@@ -222,8 +229,10 @@ production (`ENABLE_API_DOCS`).
 ## Known limits and trade-offs
 
 - Single tenant; no organisation table. A second customer needs a second deployment.
+- Logos live on a local/volume filesystem; multi-replica deployments need shared
+  object storage instead.
 - In-memory rate limits and no shared cache; scale-out requires Redis or edge limits.
-- No attachments, e-mail notifications, password reset, MFA or SSO in v1.
+- No attachments, e-mail notifications, self-service password reset, MFA or SSO in v1.
 - Bcrypt truncates inputs beyond 72 bytes; the password policy accepts up to 128
   characters (documented in `SECURITY.md`).
 - The dashboard computes “needs attention” from two API calls instead of a

@@ -1,8 +1,11 @@
 import type {
   Activity,
+  Branding,
   Comment,
   CreateTicketInput,
+  ManagedUser,
   Paginated,
+  Role,
   Stats,
   Ticket,
   TicketFilters,
@@ -10,7 +13,7 @@ import type {
   User,
 } from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001/api/v1";
+export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001/api/v1";
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<User | null> | null = null;
@@ -53,7 +56,8 @@ async function toApiError(response: Response): Promise<ApiError> {
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body) headers.set("Content-Type", "application/json");
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !isFormData) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   const response = await fetch(`${API_URL}${path}`, {
@@ -173,4 +177,70 @@ export async function listAssignableUsers(): Promise<User[]> {
 export async function getStats(): Promise<Stats> {
   const data = await request<{ stats: Stats }>("/tickets/stats");
   return data.stats;
+}
+
+export function apiAssetUrl(path: string): string {
+  return path.startsWith("http") ? path : `${API_URL}${path}`;
+}
+
+function mapBranding(branding: Branding): Branding {
+  return {
+    ...branding,
+    logoUrl: branding.logoUrl ? apiAssetUrl(branding.logoUrl) : null,
+  };
+}
+
+export async function getBranding(): Promise<Branding> {
+  const data = await request<{ branding: Branding }>("/branding");
+  return mapBranding(data.branding);
+}
+
+export async function updateBranding(formData: FormData): Promise<Branding> {
+  const data = await request<{ branding: Branding }>("/branding", {
+    method: "PUT",
+    body: formData,
+  });
+  return mapBranding(data.branding);
+}
+
+export async function removeBrandingLogo(): Promise<Branding> {
+  const data = await request<{ branding: Branding }>("/branding/logo", { method: "DELETE" });
+  return mapBranding(data.branding);
+}
+
+export async function listUsers(includeInactive = false): Promise<ManagedUser[]> {
+  const query = includeInactive ? "?includeInactive=true" : "";
+  const data = await request<{ users: ManagedUser[] }>(`/users${query}`);
+  return data.users;
+}
+
+export async function createUser(input: {
+  name: string;
+  email: string;
+  password: string;
+  role: Role;
+}): Promise<User> {
+  const data = await request<{ user: User }>("/users", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return data.user;
+}
+
+export async function updateUser(
+  id: string,
+  input: { name?: string; role?: Role; isActive?: boolean },
+): Promise<ManagedUser> {
+  const data = await request<{ user: ManagedUser }>(`/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  return data.user;
+}
+
+export async function resetUserPassword(id: string, password: string): Promise<void> {
+  await request<void>(`/users/${id}/password`, {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
 }

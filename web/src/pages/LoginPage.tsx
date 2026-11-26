@@ -2,11 +2,14 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { useBranding } from "../branding/BrandingContext";
 import { ApiError } from "../api/client";
 import { t } from "../i18n/en";
+import { BrandMark } from "../components/BrandMark";
 
 export function LoginPage() {
   const { user, loading, signIn } = useAuth();
+  const { branding } = useBranding();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/";
@@ -42,11 +45,9 @@ export function LoginPage() {
     <main className="auth">
       <div className="auth__panel">
         <div className="brand brand--dark">
-          <span className="brand__mark" aria-hidden="true">
-            ST
-          </span>
+          <BrandMark />
           <span className="brand__text">
-            <strong>{t("app.name")}</strong>
+            <strong>{branding.companyName}</strong>
             <small>{t("app.tagline")}</small>
           </span>
         </div>

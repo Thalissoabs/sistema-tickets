@@ -231,6 +231,10 @@ describe("OpenAPI", () => {
     expect(Object.keys(response.body.paths)).toEqual(
       expect.arrayContaining([
         "/api/v1/auth/login",
+        "/api/v1/users/{id}",
+        "/api/v1/users/{id}/password",
+        "/api/v1/branding",
+        "/api/v1/branding/logo",
         "/api/v1/tickets",
         "/api/v1/tickets/{id}",
         "/api/v1/tickets/{id}/comments",

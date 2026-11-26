@@ -1,6 +1,6 @@
 # Demo script
 
-A five-minute walkthrough for a reviewer or a customer. The Docker stack is the
+A short walkthrough for a reviewer or a customer. The Docker stack is the
 recommended path because it exercises nginx, the API and PostgreSQL together.
 
 ## Setup
@@ -30,7 +30,16 @@ These are demo-only credentials. Never use them in a real deployment.
 **Expected:** the list opens at `/tickets?status=OPEN`, the status filter is
 already set and only open tickets are listed.
 
-## 2 — A requester opens a ticket
+## 2 — Admin area
+
+1. Still as **admin**, click **Users**.
+2. Create a user, edit their role, deactivate them and reset a password.
+3. Open **Settings**, change the company name and upload a square logo.
+
+**Expected:** the name and logo update immediately in the header, footer,
+sign-in page and favicon. Deactivated users can no longer sign in.
+
+## 3 — A requester opens a ticket
 
 1. Sign out and sign in as **requester**.
 2. The heading is **My tickets** and the table shows only this requester's tickets.
@@ -39,10 +48,10 @@ already set and only open tickets are listed.
 **Expected:** the new ticket detail opens with reference `TK-000N`, status
 **Open** and the SLA due date calculated from High (8 hours).
 
-## 3 — Staff triage and reply
+## 4 — Staff triage and reply
 
 1. Sign out, sign in as **admin**.
-2. Search for the title from step 2 and open it.
+2. Search for the title from step 3 and open it.
 3. Set **Status** to **In progress**, assign **Support Agent**, click **Save changes**.
 4. Write a comment and click **Add comment**.
 
@@ -50,7 +59,7 @@ already set and only open tickets are listed.
 comment appears in the conversation. The comment is visibly marked as visible to
 the requester.
 
-## 4 — The requester sees the answer
+## 5 — The requester sees the answer
 
 1. Sign out and sign in as **requester**.
 2. Open the same ticket.
@@ -58,13 +67,13 @@ the requester.
 **Expected:** status **In progress** and the staff comment are visible. There is no
 staff **Actions** panel; requesters cannot change status, priority or assignee.
 
-## 5 — Access control
+## 6 — Access control
 
 1. Still as **requester**, try `http://localhost:8080/dashboard`.
 
 **Expected:** redirect to **My tickets**; the navigation has no **Dashboard** link.
 
-## 6 — Phone and keyboard
+## 7 — Phone and keyboard
 
 1. Open DevTools → device toolbar → 390 × 844.
 2. Reload the ticket list.
@@ -98,9 +107,9 @@ users plus five tickets.
 - **Security:** short-lived access token in memory, rotating httpOnly refresh
   cookie with reuse detection, RBAC and requester isolation, production defaults
   that disable public registration and API docs. See `SECURITY.md`.
-- **Quality gates:** 65 API tests, 15 web tests, 4 Playwright flows, axe audit
-  clean on six screens, Docker healthchecks and a CI pipeline with an E2E job.
+- **Quality gates:** 74 API tests, 20 web tests, 5 Playwright flows, axe audit
+  clean on 10 screens, Docker healthchecks and a CI pipeline with an E2E job.
 - **Operations:** one-shot migration job, health endpoints, documented backup and
   rollback. See `docs/DEPLOY.md`.
 - **Scope honesty:** single-tenant by design; attachments, e-mail notifications,
-  password reset, MFA and custom branding are not in v1.
+  self-service password reset, MFA and SSO are not in v1.
