@@ -3,10 +3,13 @@ import { asyncHandler } from "../async-handler.js";
 import { requireAuth, requireRole } from "../middlewares/auth.js";
 import {
   createTicketSchema,
+  exportQuerySchema,
   listTicketsQuerySchema,
   updateTicketSchema,
 } from "../schemas/ticket.js";
+import { commentSchema } from "../schemas/comment.js";
 import * as ticketService from "../../application/ticket-service.js";
+import * as commentService from "../../application/comment-service.js";
 import { NotFoundError } from "../errors.js";
 
 export const ticketsRouter = Router();
@@ -36,6 +39,51 @@ ticketsRouter.get(
   requireRole("ADMIN", "AGENT"),
   asyncHandler(async (_req, res) => {
     res.json({ stats: await ticketService.ticketStats() });
+  }),
+);
+
+ticketsRouter.get(
+  "/export.csv",
+  requireRole("ADMIN", "AGENT"),
+  asyncHandler(async (req, res) => {
+    const filters = exportQuerySchema.parse(req.query);
+    const { csv, count } = await ticketService.exportTickets(req.user!, filters);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="tickets-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    res.setHeader("X-Export-Rows", String(count));
+    res.send(csv);
+  }),
+);
+
+ticketsRouter.get(
+  "/:id/comments",
+  asyncHandler(async (req, res) => {
+    const id = req.params.id;
+    if (!id) throw new NotFoundError("Ticket not found");
+    res.json({ comments: await commentService.listComments(id, req.user!) });
+  }),
+);
+
+ticketsRouter.post(
+  "/:id/comments",
+  asyncHandler(async (req, res) => {
+    const id = req.params.id;
+    if (!id) throw new NotFoundError("Ticket not found");
+    const input = commentSchema.parse(req.body);
+    const comment = await commentService.addComment(id, req.user!, input.body);
+    res.status(201).json({ comment });
+  }),
+);
+
+ticketsRouter.get(
+  "/:id/activity",
+  asyncHandler(async (req, res) => {
+    const id = req.params.id;
+    if (!id) throw new NotFoundError("Ticket not found");
+    res.json({ activities: await commentService.listActivity(id, req.user!) });
   }),
 );
 

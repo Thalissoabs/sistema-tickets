@@ -12,6 +12,7 @@ import { requestId } from "./middlewares/request-id.js";
 import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
 import { ticketsRouter } from "./routes/tickets.js";
+import { docsRouter } from "./routes/docs.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { notFound } from "./middlewares/not-found.js";
 
@@ -19,7 +20,18 @@ export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          "script-src": ["'self'", "https://unpkg.com"],
+          "style-src": ["'self'", "https://unpkg.com", "'unsafe-inline'"],
+          "img-src": ["'self'", "data:", "https://validator.swagger.io"],
+          "font-src": ["'self'", "data:"],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin(origin, callback) {
@@ -69,6 +81,7 @@ export function createApp() {
   });
 
   app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1", docsRouter);
   app.use("/api/v1/users", usersRouter);
   app.use("/api/v1/tickets", ticketsRouter);
 

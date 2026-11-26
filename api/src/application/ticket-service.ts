@@ -1,10 +1,16 @@
 import type { Prisma, Role } from "@prisma/client";
 import { prisma } from "../infra/db.js";
 import { computeDueAt, formatTicketNumber } from "../domain/sla.js";
+import { toCsv } from "../domain/csv.js";
 import { assertTransition, timestampsFor } from "../domain/ticket-status.js";
 import { ConflictError, NotFoundError, UnprocessableError } from "../http/errors.js";
 import type { z } from "zod";
-import type { createTicketSchema, listTicketsQuerySchema, updateTicketSchema } from "../http/schemas/ticket.js";
+import type {
+  createTicketSchema,
+  exportQuerySchema,
+  listTicketsQuerySchema,
+  updateTicketSchema,
+} from "../http/schemas/ticket.js";
 
 const userSelect = { id: true, name: true, email: true } as const;
 
@@ -74,7 +80,10 @@ export async function createTicket(
 
 function buildWhere(
   actor: Actor,
-  filters: z.infer<typeof listTicketsQuerySchema>,
+  filters: Pick<
+    z.infer<typeof listTicketsQuerySchema>,
+    "status" | "priority" | "category" | "assignedToId" | "q"
+  >,
 ): Prisma.TicketWhereInput {
   const where: Prisma.TicketWhereInput = {};
 
@@ -125,14 +134,18 @@ export async function listTickets(
   };
 }
 
-export async function getTicket(id: string, actor: Actor) {
+export async function findTicketForActor(id: string, actor: Actor) {
   const ticket = await prisma.ticket.findFirst({
     where: { id, ...(actor.role === "REQUESTER" ? { createdById: actor.id } : {}) },
     include: ticketInclude,
   });
 
   if (!ticket) throw new NotFoundError("Ticket not found");
-  return serializeTicket(ticket);
+  return ticket;
+}
+
+export async function getTicket(id: string, actor: Actor) {
+  return serializeTicket(await findTicketForActor(id, actor));
 }
 
 export async function updateTicket(
@@ -244,4 +257,50 @@ export async function ticketStats() {
     overdue,
     avgResolutionHours: avg === null ? null : Math.round(avg * 10) / 10,
   };
+}
+
+export async function exportTickets(
+  actor: Actor,
+  filters: z.infer<typeof exportQuerySchema>,
+): Promise<{ csv: string; count: number }> {
+  const where = buildWhere(actor, filters);
+  const orderBy = { [filters.sort]: filters.order } as Prisma.TicketOrderByWithRelationInput;
+
+  const rows = await prisma.ticket.findMany({
+    where,
+    include: ticketInclude,
+    orderBy,
+    take: 5000,
+  });
+
+  const headers = [
+    "Reference",
+    "Title",
+    "Status",
+    "Priority",
+    "Category",
+    "Created by",
+    "Assigned to",
+    "Created at",
+    "Due at",
+    "Resolved at",
+    "Closed at",
+  ];
+
+  const data = rows.map((ticket) => [
+    formatTicketNumber(ticket.number),
+    ticket.title,
+    ticket.status,
+    ticket.priority,
+    ticket.category,
+    ticket.createdBy.email,
+    ticket.assignedTo?.email ?? "",
+    ticket.createdAt.toISOString(),
+    ticket.dueAt.toISOString(),
+    ticket.resolvedAt?.toISOString() ?? "",
+    ticket.closedAt?.toISOString() ?? "",
+  ]);
+
+  // BOM keeps Excel happy with UTF-8 accents.
+  return { csv: `\uFEFF${toCsv(headers, data)}`, count: rows.length };
 }

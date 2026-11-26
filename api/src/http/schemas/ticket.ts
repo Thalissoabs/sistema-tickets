@@ -34,3 +34,5 @@ export const listTicketsQuerySchema = z.object({
   sort: z.enum(["createdAt", "updatedAt", "dueAt", "number"]).default("dueAt"),
   order: z.enum(["asc", "desc"]).default("asc"),
 });
+
+export const exportQuerySchema = listTicketsQuerySchema.omit({ page: true, pageSize: true });

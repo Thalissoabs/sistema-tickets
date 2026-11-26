@@ -69,6 +69,12 @@ Base: `http://localhost:3001/api/v1`
 | GET | `/tickets/:id` | any | Ticket detail (requesters only see their own) |
 | PATCH | `/tickets/:id` | ADMIN/AGENT | Status, priority, assignee, title, description, category |
 | GET | `/tickets/stats` | ADMIN/AGENT | Counts by status, overdue, average resolution time |
+| GET | `/tickets/export.csv` | ADMIN/AGENT | CSV export with the same filters |
+| GET | `/tickets/:id/comments` | any (own) | Comments in chronological order |
+| POST | `/tickets/:id/comments` | any (own) | Adds a comment; closed tickets reject with 409 |
+| GET | `/tickets/:id/activity` | any (own) | Audit timeline with actor and before/after values |
+
+- OpenAPI 3.0 document: `GET /api/v1/openapi.json` · interactive reference: `GET /api/v1/docs`
 
 - Requesters see **only their own** tickets; asking for someone else's returns **404** (does not leak existence).
 - Status follows `OPEN → IN_PROGRESS → RESOLVED → CLOSED`; `RESOLVED → IN_PROGRESS` reopens. Anything else is **409** with the allowed transitions.
