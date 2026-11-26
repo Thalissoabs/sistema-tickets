@@ -34,6 +34,9 @@ const ticketDetailInclude = {
 type TicketWithRelations = Prisma.TicketGetPayload<{ include: typeof ticketInclude }>;
 type TicketDetail = Prisma.TicketGetPayload<{ include: typeof ticketDetailInclude }>;
 
+/**
+ * Adds the human-readable reference and serializes attachment rows for API responses.
+ */
 export function serializeTicket(ticket: TicketWithRelations | TicketDetail) {
   const base = { ...ticket, reference: formatTicketNumber(ticket.number) };
   return "attachments" in ticket
@@ -58,6 +61,9 @@ async function assertAssignable(userId: string): Promise<void> {
   }
 }
 
+/**
+ * Creates the ticket and its activity row in one transaction, then queues email.
+ */
 export async function createTicket(
   input: z.infer<typeof createTicketSchema>,
   actor: Actor,
@@ -124,6 +130,9 @@ function buildWhere(
   return where;
 }
 
+/**
+ * Builds the requester/staff scope before pagination so counts cannot leak other tickets.
+ */
 export async function listTickets(
   actor: Actor,
   filters: z.infer<typeof listTicketsQuerySchema>,
@@ -154,6 +163,9 @@ export async function listTickets(
   };
 }
 
+/**
+ * The single ticket ACL: requesters can only match tickets they created.
+ */
 export async function findTicketForActor(id: string, actor: Actor) {
   const ticket = await prisma.ticket.findFirst({
     where: { id, ...(actor.role === "REQUESTER" ? { createdById: actor.id } : {}) },
@@ -164,6 +176,9 @@ export async function findTicketForActor(id: string, actor: Actor) {
   return ticket;
 }
 
+/**
+ * Reads a ticket with its attachments through the actor-scoped query.
+ */
 export async function getTicket(id: string, actor: Actor) {
   const ticket = await prisma.ticket.findFirst({
     where: { id, ...(actor.role === "REQUESTER" ? { createdById: actor.id } : {}) },
@@ -174,6 +189,9 @@ export async function getTicket(id: string, actor: Actor) {
   return serializeTicket(ticket);
 }
 
+/**
+ * Applies the state machine and writes status/assignment activity in one transaction.
+ */
 export async function updateTicket(
   id: string,
   input: z.infer<typeof updateTicketSchema>,
@@ -270,6 +288,9 @@ export async function updateTicket(
   return serializeTicket(updated);
 }
 
+/**
+ * Aggregates dashboard counters for staff roles.
+ */
 export async function ticketStats() {
   const now = new Date();
   const [byStatus, overdue, resolution] = await Promise.all([
@@ -298,6 +319,9 @@ export async function ticketStats() {
   };
 }
 
+/**
+ * Exports the actor-scoped ticket set with CSV formula neutralization.
+ */
 export async function exportTickets(
   actor: Actor,
   filters: z.infer<typeof exportQuerySchema>,

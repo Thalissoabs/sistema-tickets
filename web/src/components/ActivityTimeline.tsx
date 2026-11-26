@@ -1,5 +1,5 @@
-import { t } from "../i18n/en";
-import type { TranslationKey } from "../i18n/en";
+import { t } from "../i18n";
+import type { TranslationKey } from "../i18n";
 import type { Activity } from "../types";
 import { formatRelative } from "../lib/format";
 

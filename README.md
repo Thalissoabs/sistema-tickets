@@ -1,8 +1,10 @@
 # SistemaTickets
 
-Helpdesk ticket management — a production-shaped full-stack application.
+Helpdesk ticket management — self-hosted, bilingual and auditable.
 
-**Status:** v1 complete — API, SPA, dashboard, admin users, company branding, attachments, SMTP notifications, Docker, E2E and CI.
+**Status:** v1.0 release candidate — API, SPA, dashboard, admin users, branding, attachments, SMTP notifications, TOTP MFA, password reset, self-service email change, PT-BR/EN, Docker, E2E and CI.
+
+**License:** [Apache-2.0](LICENSE). **Scope:** one deployment per organisation (single-tenant).
 
 ## Stack
 
@@ -13,7 +15,18 @@ Helpdesk ticket management — a production-shaped full-stack application.
 
 ## Documentation
 
+- [`docs/INSTALL.md`](docs/INSTALL.md) — instalação guiada, HTTPS, admin e troubleshooting.
+- [`docs/WINDOWS-WSL2.md`](docs/WINDOWS-WSL2.md) — Windows via WSL2/Docker Desktop.
+- [`docs/relatorio-tecnico.html`](docs/relatorio-tecnico.html) — relatório técnico consolidado (HTML offline).
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, flows, data model.
+- [`docs/MANUTENCAO.md`](docs/MANUTENCAO.md) — module map, invariants, runbooks and change checklist.
+- [`docs/FUNCIONALIDADES.md`](docs/FUNCIONALIDADES.md) — feature registry and baseline evidence.
+- [`docs/PLANO-FASE-D.md`](docs/PLANO-FASE-D.md) — i18n, identity, audit and reporting plan.
+- [`docs/QUALITY-GATE.md`](docs/QUALITY-GATE.md) — mandatory phase gate and evidence.
+- [`docs/security/MATRIZ-AUTORIZACAO.md`](docs/security/MATRIZ-AUTORIZACAO.md) — roles and endpoint authorization.
+- [`docs/security/AUDITORIA-2026-11-26.md`](docs/security/AUDITORIA-2026-11-26.md) — internal audit, findings and retest.
+- [`docs/security/MODELO-AMEACAS.md`](docs/security/MODELO-AMEACAS.md) — STRIDE and trust boundaries.
+- [`docs/security/REGISTRO-RISCOS.md`](docs/security/REGISTRO-RISCOS.md) — accepted risks and review triggers.
 - [`docs/adr/`](docs/adr/) — architecture decision records.
 - [`SECURITY.md`](SECURITY.md) — threat model, controls, review findings.
 - [`docs/DEPLOY.md`](docs/DEPLOY.md) — production environment, TLS, backups, rollback.
@@ -30,20 +43,62 @@ SistemaTickets/
 └── docker-compose.yml
 ```
 
-## Getting started
+## Quick start (Docker)
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+### Requirements
+
+- Linux x86_64/arm64 with Docker Engine and Docker Compose v2.
+- Ports **8080** (web), **3002** (API) and **5440** (PostgreSQL) available locally; the installer binds them to `127.0.0.1`.
+- 2 vCPU / 2 GB RAM / 10 GB free disk is a practical starting point for the demo; size production for your own volume and retention.
+- Internet access to pull the base images and, for `--https`, the Caddy image.
+
+### Demo in one command
+
+```bash
+git clone <repository-url> SistemaTickets
+cd SistemaTickets
+./install.sh --demo
+```
+
+The installer creates an untracked `.env` with fresh secrets, starts the stack, runs migrations and seeds demo data. Open http://localhost:8080 and see [`docs/DEMO.md`](docs/DEMO.md) for the seed accounts. Mailpit is at http://localhost:8025.
+
+### Production
+
+```bash
+./install.sh
+```
+
+It asks for the first ADMIN, writes a `chmod 600` `.env`, builds/migrates and runs a smoke test. If you provide a DNS name, it can configure HTTPS with Caddy:
+
+```bash
+./install.sh --domain helpdesk.example.com --https
+```
+
+Before exposing the service, read the full checklist in [`docs/INSTALL.md`](docs/INSTALL.md) and [`docs/DEPLOY.md`](docs/DEPLOY.md): DNS, TLS, SMTP, backups, MFA, proxy trust and restore drill.
+
+### Manual Compose (advanced)
+
+```bash
+cp .env.example .env   # demo defaults; edit secrets before any public use
+docker compose up -d --build
+docker compose run --rm seed          # demo only; omit in production
+# production admin:
+docker compose run --rm -e ADMIN_EMAIL=admin@example.com \
+  -e ADMIN_PASSWORD='use-a-strong-password' create-admin
+```
+
+### Development
 
 ```bash
 cp api/.env.example api/.env
 docker compose up -d db
 cd api && npm install
-npx prisma migrate dev --name init
+npx prisma migrate dev
 npm run prisma:seed
 npm run dev
 ```
-
-API: http://localhost:3001 · health: `GET /health`
-
-### Web
 
 ```bash
 cd web
@@ -52,29 +107,7 @@ npm install
 npm run dev
 ```
 
-Web: http://localhost:5173
-
-### Docker
-
-The full stack (Postgres, migration job, API and nginx-served web) runs with:
-
-```bash
-docker compose up -d --build
-docker compose run --rm seed   # demo users + tickets, first run only
-```
-
-- Web: http://localhost:8080
-- API: http://localhost:3002
-- Mailpit: http://localhost:8025 (SMTP on port 1025, for local delivery tests)
-- Migrations run automatically in the `migrate` service before the API starts.
-- The API stores uploaded logos and attachments in the `uploads_data` volume; back it up with the database.
-- Override host ports with `DB_PORT`, `API_PORT` and `WEB_PORT`.
-- The compose file uses a local development JWT secret, HTTP cookies,
-  public registration and API docs for the demo; production settings are in
-  [`docs/DEPLOY.md`](docs/DEPLOY.md).
-- If the local dev database is already using port 5439, run the stack under a
-  separate project and port to avoid sharing the volume:
-  `DB_PORT=5440 docker compose -p sistema-tickets-stack up -d --build`.
+Web: http://localhost:5173 · API: http://localhost:3001
 
 ### E2E
 
@@ -88,7 +121,8 @@ E2E_BASE_URL=http://localhost:5173 npm run e2e   # or the Vite dev server
 The suite covers the staff dashboard, the requester → admin → requester flow
 (create, assign, status change, comment), admin user management, company
 branding, attachments, SMTP settings and a real test email through Mailpit,
-role-based access and login validation.
+TOTP enrollment/login/recovery, password reset through Mailpit, self-service email
+change through Mailpit, PT-BR/EN switching, role-based access and login validation.
 
 ### Frontend
 
@@ -104,6 +138,17 @@ role-based access and login validation.
 - Email notifications for ticket creation, comments, status changes and
   assignments, queued with retries. Notification e-mails link to the ticket and
   never embed the files.
+- Optional TOTP MFA for every role, with a QR enrollment flow and eight
+  single-use recovery codes. Admins without MFA get a reminder in the navigation
+  and dashboard.
+- Self-service password reset by e-mail: a one-time link expires in 30 minutes,
+  always gets a generic response and revokes active refresh sessions. The reset
+  and ticket notification e-mails follow the recipient locale.
+- Self-service email change: the account owner confirms the current password, a
+  one-time link goes to the new address and expires in 30 minutes. The old
+  address is alerted and refresh sessions are revoked after confirmation.
+- PT-BR and English interface, selected from the sign-in/header language control;
+  the choice persists and updates `<html lang>` and `Intl` date formatting.
 - Ticket list and detail, comments, history, role-aware actions, CSV export.
 - Tables become labelled cards below 640 px; keyboard navigation and focus
   states are covered.
@@ -114,11 +159,14 @@ role-based access and login validation.
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@tickets.local` | `Admin123!` |
-| Agent | `agent@tickets.local` | `Agent123!` |
-| Requester | `requester@tickets.local` | `Requester123!` |
+| Admin | `admin@tickets.local` | `admin12345` |
+| Agent | `agent@tickets.local` | `agent12345` |
+| Requester | `requester@tickets.local` | `requester12345` |
 
 These are seed-only credentials; never reuse them outside local development.
+They intentionally bypass the strong password policy. Any password created or
+changed through the API requires 12+ characters with uppercase, lowercase, a
+number and a symbol.
 
 ## Scripts (api)
 
@@ -144,6 +192,7 @@ Base: `http://localhost:3001/api/v1`
 | POST | `/auth/refresh` | cookie | Rotates the refresh token |
 | POST | `/auth/logout` | cookie | Revokes the refresh token |
 | GET | `/auth/me` | Bearer | Current user |
+| PATCH | `/auth/me/locale` | Bearer | Updates the current user language (`en` or `pt-BR`) |
 | POST | `/users` | ADMIN | Creates a user with any role |
 | GET | `/users` | ADMIN/AGENT | Lists active users; admins can add `?includeInactive=true` |
 | PATCH | `/users/:id` | ADMIN | Updates name, role or active state |
@@ -167,6 +216,21 @@ Base: `http://localhost:3001/api/v1`
 | GET | `/email` | ADMIN | SMTP settings; the password is never returned |
 | PUT | `/email` | ADMIN | Updates SMTP settings; the password is encrypted at rest |
 | POST | `/email/test` | ADMIN | Sends a test message to the logged-in admin |
+
+### Account security
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| GET | `/auth/mfa` | user | Returns MFA status and recovery-code count |
+| POST | `/auth/mfa/setup` | user | Creates a TOTP secret and otpauth URL |
+| POST | `/auth/mfa/enable` | user | Verifies the first code and returns recovery codes once |
+| POST | `/auth/mfa/verify` | public | Completes an MFA challenge with a TOTP or recovery code |
+| POST | `/auth/mfa/disable` | user | Disables MFA with password + current factor |
+| POST | `/auth/mfa/recovery-codes` | user | Replaces recovery codes |
+| POST | `/auth/password-reset/request` | public | Sends a generic reset response and queues the link; optional `locale` localizes the e-mail |
+| POST | `/auth/password-reset/confirm` | public | Consumes a one-time token and sets a new password |
+| POST | `/auth/email-change/request` | user | Verifies the current password and sends a one-time link to the new address |
+| POST | `/auth/email-change/confirm` | public | Confirms the new address, alerts the old one and revokes refresh sessions |
 
 ### Tickets
 
@@ -199,22 +263,37 @@ Base: `http://localhost:3001/api/v1`
 
 ## Tests
 
-Integration tests run against a **separate database** (`tickets_test`) so demo data is never touched:
+Integration tests use a **dedicated PostgreSQL** at `localhost:5439` and database
+`tickets_test`, not the demo database. Start a disposable test container:
 
 ```bash
-docker exec sistema-tickets-db createdb -U tickets tickets_test   # once
-npm test
+docker run -d --rm --name sistema-tickets-test-db \
+  -e POSTGRES_USER=tickets -e POSTGRES_PASSWORD=tickets \
+  -e POSTGRES_DB=tickets_test -p 127.0.0.1:5439:5432 postgres:16-alpine
+cd api && npm test
 ```
 
-The suite applies migrations automatically before running.
+The suite applies migrations automatically before running. Do not point this
+container at the demo volume.
 
 Web tests and E2E:
 
 ```bash
 cd web
-npm test          # 24 component/unit tests
-npm run e2e       # 6 Playwright flows (compose stack required)
+npm test          # 35 component/unit tests
+npm run e2e       # 10 Playwright flows (compose stack required)
 ```
 
-Current evidence: **85 API tests**, **24 web tests**, **6 E2E flows**, axe clean
-on 12 screens (`docs/ACESSIBILIDADE.md`).
+Current evidence: **105 API tests**, **35 web tests**, **10 E2E flows**, axe clean
+on 17 scripted screens (21 in the accumulated table, `docs/ACESSIBILIDADE.md`).
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE). The license does not grant permission to use the project's name, logo or trademarks beyond customary descriptive use.
+
+## Scope and limits
+
+- Single-tenant: one deployment serves one organisation.
+- SMTP is outbound only; inbound e-mail-to-ticket, customer portal, SSO/passkeys and multi-tenancy are out of scope for v1.
+- Internal audit and test evidence are documented; they are not a substitute for an independent pentest or compliance certification.
+- The demo compose is not a production configuration. Use `install.sh` and the checklist, not a public port with default secrets.

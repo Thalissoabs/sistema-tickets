@@ -43,7 +43,9 @@ export function createApp() {
           callback(null, true);
           return;
         }
-        callback(new Error(`Origin not allowed by CORS: ${origin}`));
+        // Do not turn a disallowed browser origin into a 500. Returning no
+        // Access-Control-Allow-Origin makes the browser block the response.
+        callback(null, false);
       },
       credentials: true,
     }),

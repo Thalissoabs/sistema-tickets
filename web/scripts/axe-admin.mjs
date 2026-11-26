@@ -40,7 +40,7 @@ try {
   await audit("login");
 
   await page.fill("#email", "admin@tickets.local");
-  await page.fill("#password", "Admin123!");
+  await page.fill("#password", "admin12345");
   await page.click('button[type="submit"]');
   await page.waitForURL(`${base}/`);
 
@@ -55,6 +55,16 @@ try {
   await page.goto(`${base}/admin/email`);
   await page.getByRole("heading", { name: "Email notifications" }).waitFor();
   await audit("admin-email");
+
+  await page.goto(`${base}/forgot-password`);
+  await audit("forgot-password");
+  await page.goto(`${base}/reset-password`);
+  await audit("reset-password");
+  await page.goto(`${base}/confirm-email`);
+  await audit("confirm-email");
+
+  await page.goto(`${base}/account/security`);
+  await audit("account-security");
 
   await page.goto(`${base}/tickets`);
   await page
@@ -81,6 +91,30 @@ try {
   await page.goto(`${base}/admin/email`);
   await page.getByRole("heading", { name: "Email notifications" }).waitFor();
   await audit("admin-email-mobile");
+
+  await page.goto(`${base}/account/security`);
+  await page.getByRole("heading", { name: "Security", level: 1 }).waitFor();
+  await audit("account-security-mobile");
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // eslint-disable-next-line no-undef
+  await page.evaluate(() => localStorage.setItem("sistema-tickets.locale", "pt-BR"));
+  await page.goto(`${base}/account/security`);
+  await page.getByRole("heading", { name: "Segurança", level: 1 }).waitFor();
+  await audit("account-security-pt");
+
+  await page.goto(`${base}/dashboard`);
+  await page.getByRole("heading", { name: "Painel", level: 1 }).waitFor();
+  await audit("dashboard-pt");
+
+  await page.goto(`${base}/admin/users`);
+  await page.getByRole("heading", { name: "Usuários", level: 1 }).waitFor();
+  await audit("admin-users-pt");
+
+  await context.clearCookies();
+  await page.goto(`${base}/login?lang=pt-BR`);
+  await page.getByRole("heading", { name: "Entrar" }).waitFor();
+  await audit("login-pt");
 } finally {
   await browser.close();
 }

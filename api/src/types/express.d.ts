@@ -7,6 +7,7 @@ declare global {
         id: string;
         email: string;
         role: Role;
+        locale: string;
       };
     }
   }

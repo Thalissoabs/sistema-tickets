@@ -6,17 +6,19 @@ import { logger } from "../src/infra/logger.js";
 
 const prisma = new PrismaClient();
 
+// Demo-only credentials. They are intentionally simple and bypass passwordIssues;
+// every password created or changed through the API must pass the strong policy.
 const passwords = {
-  admin: process.env.SEED_ADMIN_PASSWORD ?? "Admin123!",
-  agent: process.env.SEED_AGENT_PASSWORD ?? "Agent123!",
-  requester: process.env.SEED_REQUESTER_PASSWORD ?? "Requester123!",
+  admin: process.env.SEED_ADMIN_PASSWORD ?? "admin12345",
+  agent: process.env.SEED_AGENT_PASSWORD ?? "agent12345",
+  requester: process.env.SEED_REQUESTER_PASSWORD ?? "requester12345",
 };
 
 async function upsertUser(email: string, name: string, password: string, role: "ADMIN" | "AGENT" | "REQUESTER") {
   const passwordHash = await bcrypt.hash(password, 10);
   return prisma.user.upsert({
     where: { email },
-    update: { name, role },
+    update: { name, role, passwordHash },
     create: { email, name, passwordHash, role },
   });
 }
@@ -24,19 +26,19 @@ async function upsertUser(email: string, name: string, password: string, role: "
 async function main(): Promise<void> {
   const admin = await upsertUser(
     process.env.SEED_ADMIN_EMAIL ?? "admin@tickets.local",
-    "Administrator",
+    "Admin",
     passwords.admin,
     "ADMIN",
   );
   const agent = await upsertUser(
     process.env.SEED_AGENT_EMAIL ?? "agent@tickets.local",
-    "Support Agent",
+    "Agent",
     passwords.agent,
     "AGENT",
   );
   const requester = await upsertUser(
     process.env.SEED_REQUESTER_EMAIL ?? "requester@tickets.local",
-    "Demo Requester",
+    "Requester",
     passwords.requester,
     "REQUESTER",
   );

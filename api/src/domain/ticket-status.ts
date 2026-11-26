@@ -12,10 +12,16 @@ const TRANSITIONS: Record<Status, Status[]> = {
   CLOSED: [],
 };
 
+/**
+ * Pure status-machine check used by validation and tests.
+ */
 export function canTransition(from: Status, to: Status): boolean {
   return TRANSITIONS[from].includes(to);
 }
 
+/**
+ * Throws a 409 with the allowed transitions when the edge is invalid.
+ */
 export function assertTransition(from: Status, to: Status): void {
   if (from === to) throw new ConflictError(`Ticket is already ${from}`);
   if (!canTransition(from, to)) {

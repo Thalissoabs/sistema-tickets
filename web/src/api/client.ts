@@ -6,7 +6,10 @@ import type {
   CreateTicketInput,
   EmailSettings,
   EmailSettingsInput,
+  LoginResult,
   ManagedUser,
+  MfaSetup,
+  MfaStatus,
   Paginated,
   Role,
   Stats,
@@ -79,13 +82,114 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   return (await response.json()) as T;
 }
 
-export async function login(email: string, password: string): Promise<User> {
+export async function login(email: string, password: string): Promise<LoginResult> {
+  const data = await request<{
+    accessToken?: string;
+    user?: User;
+    mfaRequired?: boolean;
+    challengeToken?: string;
+  }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false);
+
+  if (data.mfaRequired && data.challengeToken) {
+    return { mfaRequired: true, challengeToken: data.challengeToken };
+  }
+  if (!data.accessToken || !data.user) {
+    throw new ApiError(500, "INVALID_LOGIN_RESPONSE", "The server returned an invalid login response");
+  }
+  accessToken = data.accessToken;
+  return { mfaRequired: false, user: data.user };
+}
+
+export async function verifyMfa(challengeToken: string, code: string): Promise<User> {
   const data = await request<{ accessToken: string; user: User }>(
-    "/auth/login",
-    { method: "POST", body: JSON.stringify({ email, password }) },
+    "/auth/mfa/verify",
+    { method: "POST", body: JSON.stringify({ challengeToken, code }) },
     false,
   );
   accessToken = data.accessToken;
+  return data.user;
+}
+
+export async function getMe(): Promise<User> {
+  const data = await request<{ user: User }>("/auth/me");
+  return data.user;
+}
+
+export async function getMfaStatus(): Promise<MfaStatus> {
+  const data = await request<{ mfa: MfaStatus }>("/auth/mfa");
+  return data.mfa;
+}
+
+export async function setupMfa(): Promise<MfaSetup> {
+  return request<MfaSetup>("/auth/mfa/setup", { method: "POST" });
+}
+
+export async function enableMfa(secret: string, code: string): Promise<string[]> {
+  const data = await request<{ recoveryCodes: string[] }>("/auth/mfa/enable", {
+    method: "POST",
+    body: JSON.stringify({ secret, code }),
+  });
+  return data.recoveryCodes;
+}
+
+export async function disableMfa(password: string, code: string): Promise<void> {
+  await request<void>("/auth/mfa/disable", {
+    method: "POST",
+    body: JSON.stringify({ password, code }),
+  });
+}
+
+export async function regenerateRecoveryCodes(
+  password: string,
+  code: string,
+): Promise<string[]> {
+  const data = await request<{ recoveryCodes: string[] }>("/auth/mfa/recovery-codes", {
+    method: "POST",
+    body: JSON.stringify({ password, code }),
+  });
+  return data.recoveryCodes;
+}
+
+export async function requestPasswordReset(email: string, locale?: "en" | "pt-BR"): Promise<string> {
+  const data = await request<{ message: string }>(
+    "/auth/password-reset/request",
+    { method: "POST", body: JSON.stringify({ email, ...(locale ? { locale } : {}) }) },
+    false,
+  );
+  return data.message;
+}
+
+export async function updateMyLocale(locale: "en" | "pt-BR"): Promise<User> {
+  const data = await request<{ user: User }>("/auth/me/locale", {
+    method: "PATCH",
+    body: JSON.stringify({ locale }),
+  });
+  return data.user;
+}
+
+export async function resetPassword(token: string, password: string): Promise<string> {
+  const data = await request<{ message: string }>(
+    "/auth/password-reset/confirm",
+    { method: "POST", body: JSON.stringify({ token, password }) },
+    false,
+  );
+  return data.message;
+}
+
+export async function requestEmailChange(newEmail: string, currentPassword: string): Promise<void> {
+  await request<{ message: string }>("/auth/email-change/request", {
+    method: "POST",
+    body: JSON.stringify({ newEmail, currentPassword }),
+  });
+}
+
+export async function confirmEmailChange(token: string): Promise<User> {
+  const data = await request<{ user: User; message: string }>(
+    "/auth/email-change/confirm",
+    { method: "POST", body: JSON.stringify({ token }) },
+    false,
+  );
+  setAccessToken(null);
   return data.user;
 }
 

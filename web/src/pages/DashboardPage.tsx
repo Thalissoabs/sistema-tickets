@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import * as api from "../api/client";
 import { PriorityBadge, StatusBadge } from "../components/Badges";
 import { ErrorState, LoadingState } from "../components/PageState";
-import { t } from "../i18n/en";
-import type { TranslationKey } from "../i18n/en";
+import { useAuth } from "../auth/AuthContext";
+import { t } from "../i18n";
+import type { TranslationKey } from "../i18n";
 import { activeCount, mergeAttention, percentOf, statusOrder } from "../lib/dashboard";
 import { formatDateTime, formatRelative, isOverdue } from "../lib/format";
 import type { Priority, Stats, Ticket } from "../types";
@@ -17,6 +18,7 @@ const slaTargets: { priority: Priority; hours: number }[] = [
 ];
 
 export function DashboardPage() {
+  const { user } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);
   const [attention, setAttention] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +60,14 @@ export function DashboardPage() {
           <p className="muted">{t("dashboard.subtitle")}</p>
         </div>
       </header>
+
+      {user?.role === "ADMIN" && !user.mfaEnabled ? (
+        <div className="callout callout--warning">
+          <strong>{t("security.adminReminderTitle")}</strong>{" "}
+          {t("security.adminReminderBody")}{" "}
+          <Link to="/account/security">{t("security.adminReminderLink")}</Link>
+        </div>
+      ) : null}
 
       {loading ? <LoadingState label={t("common.loading")} /> : null}
       {error ? <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} /> : null}

@@ -6,12 +6,13 @@ import { config } from "../../src/infra/config.js";
 import { prisma } from "../../src/infra/db.js";
 import { hashPassword } from "../../src/infra/security/passwords.js";
 
-const PASSWORD = "StrongPass123";
+const PASSWORD = "StrongPass123!";
 
 let app: Express;
 
 async function cleanDb(): Promise<void> {
   await prisma.emailOutbox.deleteMany();
+  await prisma.emailChangeToken.deleteMany();
   await prisma.attachment.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.comment.deleteMany();
@@ -102,6 +103,17 @@ describe("POST /api/v1/auth/register", () => {
     } finally {
       config.allowPublicRegistration = original;
     }
+  });
+});
+
+describe("CORS boundary", () => {
+  it("does not reflect a disallowed browser origin", async () => {
+    const response = await request(app)
+      .get("/api/v1/branding")
+      .set("Origin", "https://evil.example");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 });
 

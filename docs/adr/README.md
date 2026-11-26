@@ -9,6 +9,9 @@
 | [0005](0005-single-tenant.md) | Single-tenant deployment |
 | [0006](0006-branding-assets.md) | Branding assets on a local volume |
 | [0007](0007-attachments-and-email.md) | Attachments, SMTP settings and the outbox |
+| [0008](0008-mfa-password-reset.md) | TOTP MFA and password reset by e-mail |
+| [0009](0009-i18n-locale.md) | PT-BR/EN locale selection and localized e-mail |
+| [0010](0010-email-change.md) | Self-service account email change |
 
 Format: context → decision → consequences. New decisions should add a numbered
 file and update this table; superseding an ADR means adding a new one rather than

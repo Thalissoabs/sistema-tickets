@@ -14,8 +14,10 @@ one organisation; users, tickets and settings live in that deployment's database
 
 **Non-goals (v1)**
 
-- Multi-tenancy, per-organisation branding, custom roles or SSO.
-- Attachments, inbound e-mail, password reset, MFA or public customer portal.
+- Per-organisation branding, custom roles or SSO.
+- Inbound e-mail, public customer portal, SSO/passkeys and multi-tenancy.
+  Attachments, SMTP, MFA, password reset and self-service email change are in
+  scope; see ADR 0007/0008/0010.
 - Horizontal scaling and a shared rate-limit store.
 
 ## System context
@@ -50,6 +52,8 @@ current rate limiter is in-memory per process (see known limits).
 
 ## Code organisation
 
+Operational detail, invariants and runbooks live in [`MANUTENCAO.md`](MANUTENCAO.md).
+
 ```
 api/src/
   domain/        SLA, status machine, password policy, CSV escaping — no I/O
@@ -64,7 +68,7 @@ web/src/
   components/    layout, brand mark, badges, states, forms, attachments, timeline
   pages/         login, list, detail, create, dashboard, admin users/settings/email, 404
   lib/           formatting, attachment validation and dashboard helpers
-  i18n/          key-based English strings
+  i18n/          en + pt-BR dictionaries, provider, locale detection
 ```
 
 Dependency rule: `domain` imports nothing from Express or Prisma; `application`
@@ -96,9 +100,15 @@ sequenceDiagram
   participant D as PostgreSQL
   B->>A: POST /auth/login (email, password)
   A->>D: find user + verify bcrypt
+  alt TOTP enabled
+    A->>D: insert short-lived MFA challenge
+    A-->>B: mfaRequired + challenge token
+    B->>A: POST /auth/mfa/verify (code or recovery code)
+    A->>D: consume challenge + verify factor
+  end
   A->>D: insert refresh token hash
   A-->>B: access token (JSON) + refresh cookie (httpOnly)
-  B->>A: GET /tickets (Authorization: Bearer …)
+  B->>A: GET /tickets (Authorization: Bearer ...)
   A->>D: verify user isActive + role
   A-->>B: data
   B->>A: POST /auth/refresh (cookie)
@@ -112,9 +122,24 @@ sequenceDiagram
   `/api/v1/auth` with `HttpOnly` and `SameSite=Lax`. `Secure` defaults to on in
   production and can be disabled only for local HTTP (`COOKIE_SECURE`).
 - Reuse of a rotated token revokes every refresh token for that user.
+- TOTP is optional per user. The secret is encrypted at rest, and the first
+  valid code creates eight single-use recovery codes (hashes only). Enabling MFA
+  revokes existing refresh tokens, so a pre-MFA session cannot silently bypass
+  the factor.
+- MFA challenges are opaque random tokens stored as a hash, expire after five
+  minutes and are single-use. A wrong code does not consume the challenge, but
+  verification is rate limited.
 - Requester deactivation takes effect on the next request because the API reloads
   the user; access tokens are not trusted for `isActive` or role.
 - Logout revokes the presented refresh token and clears the cookie.
+- Password-reset links use a 32-byte random token (SHA-256 at rest), expire in
+  30 minutes and are single-use. The request always returns the same message;
+  unknown/inactive accounts get no message. Confirming a reset revokes every
+  refresh token and pending MFA challenge, but does not disable MFA.
+- Email-change links use the same token shape and TTL, but are sent to the new
+  address after the current password is checked. Confirmation re-checks that the
+  address is free, revokes refresh sessions/reset tokens/challenges, alerts the
+  old address and never confirms on a GET request.
 
 ## Authorization matrix
 
@@ -167,7 +192,7 @@ erDiagram
 
 | Table | Purpose | Notable columns |
 |---|---|---|
-| `users` | Staff and requesters | `email` unique, `role`, `is_active`, `password_hash` |
+| `users` | Staff and requesters | `email` unique, `role`, `is_active`, `password_hash`, `locale` (`en`/`pt-BR`) |
 | `refresh_tokens` | Rotating sessions | `token_hash` unique, `expires_at`, `revoked_at`, `ip`, `user_agent` |
 | `tickets` | Requests | `number` autoincrement → `TK-0001`, `status`, `priority`, `category`, `due_at`, `resolved_at`, `closed_at` |
 | `comments` | Conversation | `ticket_id`, `author_id`, `body` |
@@ -175,6 +200,10 @@ erDiagram
 | `attachments` | Files on tickets/comments | `ticket_id`, `comment_id`, original/storage name, MIME, size |
 | `email_outbox` | Durable notification queue | recipient, subject, text/html, status, attempts, next attempt |
 | `app_settings` | Singleton deployment settings | branding plus SMTP host/port/security/encrypted password and sender |
+| `mfa_recovery_codes` | One-time MFA recovery codes | `user_id`, SHA-256 `code_hash`, `used_at` |
+| `mfa_challenges` | Short-lived login challenges | `user_id`, SHA-256 `token_hash`, `expires_at`, `used_at` |
+| `password_reset_tokens` | One-time reset links | `user_id`, SHA-256 `token_hash`, `expires_at`, `used_at` |
+| `email_change_tokens` | One-time links sent to a new address | `user_id`, normalized `new_email`, SHA-256 `token_hash`, `expires_at`, `used_at` |
 
 Indexes cover `tickets(status, priority)`, `due_at`, `assigned_to_id`,
 `created_by_id`, `comments(ticket_id, created_at)` and
@@ -190,7 +219,8 @@ production (`ENABLE_API_DOCS`).
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register` (optional), `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
+| Auth | `POST /auth/register` (optional), `/auth/login`, `/auth/mfa/verify`, `/auth/password-reset/request`, `/auth/password-reset/confirm`, `/auth/email-change/request`, `/auth/email-change/confirm`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`, `PATCH /auth/me/locale` |
+| MFA | `GET /auth/mfa`, `POST /auth/mfa/setup`, `/auth/mfa/enable`, `/auth/mfa/disable`, `/auth/mfa/recovery-codes` |
 | Users | `GET /users`, `POST /users`, `PATCH /users/:id`, `POST /users/:id/password` |
 | Branding | `GET /branding`, `GET /branding/logo`, `PUT /branding`, `DELETE /branding/logo` |
 | Attachments | `POST /tickets/:id/attachments`, `GET /attachments/:id/download` |
@@ -206,13 +236,21 @@ production (`ENABLE_API_DOCS`).
   restores the session from the httpOnly cookie.
 - `RequireAuth` gates the shell; `RequireRole` protects `/dashboard` and the
   admin routes `/admin/users`, `/admin/settings` and `/admin/email`.
+- `/account/security` is available to every role: e-mail change (current password
+  plus verification at the new address), TOTP enrollment, QR code, recovery codes
+  and disable/regenerate actions. `/confirm-email` is public and only exposes the
+  one-time token action, never the pending address. Admins without MFA see an
+  warning styling in the navigation and a reminder in the dashboard.
+- `/forgot-password`, `/reset-password` and `/confirm-email` are public routes;
+  the pages read their one-time token from the query string and never submit on
+  GET, so link scanners cannot consume it.
 - Branding is loaded once from the public `/branding` endpoint; the company name
   and logo flow into the login page, navigation, footer and favicon.
 - Attachments are uploaded after the ticket/comment is created; their download
   URLs always point back through the API, never to a public file path.
 - All API errors become `ApiError` with status/code, so pages can distinguish
   validation, auth and generic failures.
-- Strings live in `src/i18n/en.ts` behind `t(key, vars)`, ready for a second locale.
+- Strings live in `src/i18n/en.ts` and `pt-BR.ts`; `I18nProvider`/`useI18n` selects the locale, persists it in `localStorage`, updates `<html lang>` and formats dates/numbers with `Intl`. The API persists the preference in `users.locale` and accepts an optional `locale` in password-reset requests; e-mails are rendered in the recipient locale.
 - Tables become labelled cards under 640 px; charts are text + bars, never colour-only.
 
 ## Observability
@@ -226,11 +264,11 @@ production (`ENABLE_API_DOCS`).
 
 | Layer | Tool | Scope |
 |---|---|---|
-| Unit | Vitest | SLA, status machine, passwords, CSV, tokens, dashboard helpers |
-| API integration | Vitest + Supertest + PostgreSQL | Auth, RBAC, ticket lifecycle, comments, audit, CSV, OpenAPI |
-| Web components | Vitest + Testing Library | Forms, badges, dashboard, i18n, error/empty states |
-| E2E | Playwright (Chromium) | Dashboard filter, requester→admin→requester, RBAC, login validation |
-| Accessibility | axe-core in Chrome + manual keyboard | Login, dashboard, list, detail, create, 404 |
+| Unit | Vitest | SLA, status machine, strong passwords, CSV, tokens, TOTP/recovery codes, dashboard helpers |
+| API integration | Vitest + Supertest + PostgreSQL | Auth, MFA, password reset, email change, RBAC, ticket lifecycle, comments, audit, CSV, OpenAPI |
+| Web components | Vitest + Testing Library | Forms, badges, dashboard, MFA setup/login, reset pages, i18n parity/switch, error/empty states |
+| E2E | Playwright (Chromium) | Dashboard filter, requester→admin→requester, RBAC, login validation, TOTP/recovery, password reset and email change through Mailpit |
+| Accessibility | axe-core in Chrome + manual keyboard | 17 scripted screens in EN and PT-BR (21 in the accumulated table) |
 
 ## Known limits and trade-offs
 
@@ -239,9 +277,11 @@ production (`ENABLE_API_DOCS`).
   deployments need shared object storage instead.
 - The email outbox is processed by a single in-process worker; multiple API
   replicas need a shared queue/worker or a database lock.
-- SMTP is outbound only; inbound email and bounce handling are out of scope.
+- SMTP is outbound only; inbound email, bounce handling and delivery webhooks are out of scope.
+- MFA is TOTP only. There is no SMS/passkey option; recovery codes are the only fallback if the authenticator is lost. Password reset does not disable MFA.
+- Password-reset delivery depends on SMTP being configured. With no SMTP host the request is acknowledged generically but no message is sent; email-change requests fail with 422 and leave no pending token.
 - In-memory rate limits and no shared cache; scale-out requires Redis or edge limits.
-- No self-service password reset, MFA or SSO in v1.
+- SSO and passkeys are out of v1. Email change requires a working SMTP configuration; access tokens remain valid until expiry (15 min) after the change, while refresh sessions are revoked immediately.
 - Bcrypt truncates inputs beyond 72 bytes; the password policy accepts up to 128
   characters (documented in `SECURITY.md`).
 - The dashboard computes “needs attention” from two API calls instead of a

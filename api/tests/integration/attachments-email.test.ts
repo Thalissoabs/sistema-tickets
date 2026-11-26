@@ -14,7 +14,7 @@ vi.mock("nodemailer", () => ({
   },
 }));
 
-const PASSWORD = "StrongPass123";
+const PASSWORD = "StrongPass123!";
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=",
   "base64",
@@ -25,6 +25,7 @@ let app: Express;
 
 async function cleanDb(): Promise<void> {
   await prisma.emailOutbox.deleteMany();
+  await prisma.emailChangeToken.deleteMany();
   await prisma.attachment.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.comment.deleteMany();
@@ -291,6 +292,24 @@ describe("email settings and notifications", () => {
     expect(sent).toBe(3);
     expect(sendMailMock).toHaveBeenCalledTimes(3);
     expect(await prisma.emailOutbox.count({ where: { status: "SENT" } })).toBe(3);
+  });
+
+  it("localizes ticket notifications for the recipient", async () => {
+    await createUser("admin@example.com", "ADMIN");
+    await createUser("requester@example.com", "REQUESTER");
+    await prisma.user.update({
+      where: { email: "requester@example.com" },
+      data: { locale: "pt-BR" },
+    });
+    const adminToken = await login("admin@example.com");
+    const requesterToken = await login("requester@example.com");
+    await configureEmail(adminToken);
+
+    await createTicket(requesterToken);
+    const message = await prisma.emailOutbox.findFirstOrThrow();
+    expect(message.subject).toContain("Recebemos seu chamado");
+    expect(message.text).toContain("Olá requester");
+    expect(message.text).toContain("foi recebido");
   });
 
   it("does not queue notifications when email is disabled", async () => {

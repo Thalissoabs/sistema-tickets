@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { ApiError, removeBrandingLogo, updateBranding } from "../api/client";
+import { removeBrandingLogo, updateBranding } from "../api/client";
+import { apiErrorMessage } from "../lib/api-error";
 import { useBranding } from "../branding/BrandingContext";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const ALLOWED = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -76,7 +77,7 @@ export function AdminSettingsPage() {
       await refreshBranding();
       setNotice(t("branding.saved"));
     } catch (caught) {
-      setError(caught instanceof ApiError && caught.status < 500 ? caught.message : t("branding.error"));
+      setError(apiErrorMessage(caught, "branding.error"));
     } finally {
       setSaving(false);
     }
@@ -92,7 +93,7 @@ export function AdminSettingsPage() {
       await refreshBranding();
       setNotice(t("branding.removed"));
     } catch (caught) {
-      setError(caught instanceof ApiError && caught.status < 500 ? caught.message : t("branding.error"));
+      setError(apiErrorMessage(caught, "branding.error"));
     } finally {
       setRemoving(false);
     }

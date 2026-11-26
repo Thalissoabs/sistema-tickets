@@ -8,6 +8,8 @@ export interface User {
   email: string;
   name: string;
   role: Role;
+  locale?: "en" | "pt-BR";
+  mfaEnabled?: boolean;
   createdAt?: string;
 }
 
@@ -82,7 +84,7 @@ export interface EmailSettings {
   lastTestError: string | null;
 }
 
-export type EmailSettingsInput = {
+export interface EmailSettingsInput {
   enabled: boolean;
   host: string;
   port: number;
@@ -93,7 +95,21 @@ export type EmailSettingsInput = {
   fromName: string;
   fromEmail: string;
   replyTo: string;
-};
+}
+
+export interface MfaStatus {
+  enabled: boolean;
+  recoveryCodesRemaining: number;
+}
+
+export interface MfaSetup {
+  secret: string;
+  otpauthUrl: string;
+}
+
+export type LoginResult =
+  | { mfaRequired: true; challengeToken: string }
+  | { mfaRequired: false; user: User };
 
 export type ActivityAction =
   | "TICKET_CREATED"

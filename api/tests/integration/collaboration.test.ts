@@ -7,11 +7,12 @@ import { prisma } from "../../src/infra/db.js";
 import { hashPassword } from "../../src/infra/security/passwords.js";
 import { computeDueAt } from "../../src/domain/sla.js";
 
-const PASSWORD = "StrongPass123";
+const PASSWORD = "StrongPass123!";
 let app: Express;
 
 async function cleanDb(): Promise<void> {
   await prisma.emailOutbox.deleteMany();
+  await prisma.emailChangeToken.deleteMany();
   await prisma.attachment.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.comment.deleteMany();
@@ -233,6 +234,17 @@ describe("OpenAPI", () => {
     expect(Object.keys(response.body.paths)).toEqual(
       expect.arrayContaining([
         "/api/v1/auth/login",
+        "/api/v1/auth/mfa",
+        "/api/v1/auth/mfa/setup",
+        "/api/v1/auth/mfa/enable",
+        "/api/v1/auth/mfa/verify",
+        "/api/v1/auth/mfa/disable",
+        "/api/v1/auth/mfa/recovery-codes",
+        "/api/v1/auth/me/locale",
+        "/api/v1/auth/email-change/request",
+        "/api/v1/auth/email-change/confirm",
+        "/api/v1/auth/password-reset/request",
+        "/api/v1/auth/password-reset/confirm",
         "/api/v1/users/{id}",
         "/api/v1/users/{id}/password",
         "/api/v1/branding",

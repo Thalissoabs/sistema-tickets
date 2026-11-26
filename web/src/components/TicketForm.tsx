@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 import type { Category, CreateTicketInput, Priority } from "../types";
 
 const priorities: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];

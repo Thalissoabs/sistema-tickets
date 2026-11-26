@@ -2,7 +2,7 @@ import { OpenApiGeneratorV3, OpenAPIRegistry, extendZodWithOpenApi } from "@aste
 import { z } from "zod";
 
 extendZodWithOpenApi(z);
-import { loginSchema, registerSchema } from "../http/schemas/auth.js";
+import { loginSchema, mfaDisableSchema, mfaEnableSchema, mfaRecoveryCodesSchema, mfaVerifySchema, passwordResetConfirmSchema, passwordResetRequestSchema, registerSchema, updateLocaleSchema, emailChangeRequestSchema, emailChangeConfirmSchema } from "../http/schemas/auth.js";
 import { createUserSchema, listUsersQuerySchema, resetPasswordSchema, updateUserSchema } from "../http/schemas/user.js";
 import { brandingUpdateSchema } from "../http/schemas/branding.js";
 import { emailSettingsSchema } from "../http/schemas/email.js";
@@ -48,6 +48,8 @@ const User = registry.register(
     email: z.string().email(),
     name: z.string(),
     role: Role,
+    locale: z.enum(["en", "pt-BR"]).optional(),
+    mfaEnabled: z.boolean().optional(),
     isActive: z.boolean().optional(),
     createdAt: z.string().datetime().optional(),
   }),
@@ -123,6 +125,21 @@ const Error = registry.register(
   }),
 );
 
+const Session = registry.register(
+  "Session",
+  z.object({ accessToken: z.string(), user: User }),
+);
+
+const MfaChallenge = registry.register(
+  "MfaChallenge",
+  z.object({ mfaRequired: z.literal(true), challengeToken: z.string() }),
+);
+
+const MfaStatus = registry.register(
+  "MfaStatus",
+  z.object({ enabled: z.boolean(), recoveryCodesRemaining: z.number().int() }),
+);
+
 const json = (schema: z.ZodTypeAny) => ({ "application/json": { schema } });
 const errorResponse = (description: string) => ({ description, content: json(Error) });
 const idParams = z.object({ id: z.string() });
@@ -166,8 +183,8 @@ registry.registerPath({
   request: { body: { content: json(loginSchema) } },
   responses: {
     200: {
-      description: "Authenticated",
-      content: json(z.object({ accessToken: z.string(), user: User })),
+      description: "Authenticated or a short-lived MFA challenge",
+      content: json(z.union([Session, MfaChallenge])),
     },
     401: errorResponse("Invalid credentials"),
   },
@@ -206,6 +223,175 @@ registry.registerPath({
   responses: {
     200: { description: "Current user", content: json(z.object({ user: User })) },
     401: errorResponse("Missing or invalid token"),
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/auth/me/locale",
+  tags: ["Auth"],
+  summary: "Update the current user's language preference",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: json(updateLocaleSchema) } },
+  responses: {
+    200: { description: "Updated user", content: json(z.object({ user: User })) },
+    422: errorResponse("Invalid locale"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/email-change/request",
+  tags: ["Auth"],
+  summary: "Request a verification link for a new account email",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: json(emailChangeRequestSchema) } },
+  responses: {
+    202: {
+      description: "Verification link queued",
+      content: json(z.object({ message: z.string() })),
+    },
+    401: errorResponse("Current password is incorrect"),
+    409: errorResponse("Email already registered"),
+    422: errorResponse("Invalid or unavailable email"),
+    429: errorResponse("Too many requests"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/email-change/confirm",
+  tags: ["Auth"],
+  summary: "Consume a one-time email-change token",
+  request: { body: { content: json(emailChangeConfirmSchema) } },
+  responses: {
+    200: {
+      description: "Email updated; refresh sessions were revoked",
+      content: json(z.object({ user: User, message: z.string() })),
+    },
+    409: errorResponse("Email already registered"),
+    422: errorResponse("Invalid, expired or used token"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/mfa",
+  tags: ["Auth"],
+  summary: "Read the current user's MFA status",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: "MFA status", content: json(z.object({ mfa: MfaStatus })) },
+    401: errorResponse("Missing or invalid token"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/mfa/setup",
+  tags: ["Auth"],
+  summary: "Create a TOTP secret and otpauth URL for enrollment",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "Enrollment data; the secret is shown once",
+      content: json(z.object({ secret: z.string(), otpauthUrl: z.string() })),
+    },
+    401: errorResponse("Missing or invalid token"),
+    409: errorResponse("MFA is already enabled"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/mfa/enable",
+  tags: ["Auth"],
+  summary: "Verify the first TOTP code and return recovery codes once",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: json(mfaEnableSchema) } },
+  responses: {
+    201: {
+      description: "MFA enabled",
+      content: json(z.object({ recoveryCodes: z.array(z.string()) })),
+    },
+    401: errorResponse("Invalid verification code"),
+    409: errorResponse("MFA is already enabled"),
+    422: errorResponse("Validation error"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/mfa/verify",
+  tags: ["Auth"],
+  summary: "Complete an MFA challenge with a TOTP or recovery code",
+  request: { body: { content: json(mfaVerifySchema) } },
+  responses: {
+    200: { description: "Authenticated", content: json(Session) },
+    401: errorResponse("Invalid, expired or already-used challenge"),
+    429: errorResponse("Too many attempts"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/mfa/disable",
+  tags: ["Auth"],
+  summary: "Disable MFA with the password and a current factor",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: json(mfaDisableSchema) } },
+  responses: {
+    204: { description: "MFA disabled" },
+    401: errorResponse("Invalid password or verification code"),
+    409: errorResponse("MFA is not enabled"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/mfa/recovery-codes",
+  tags: ["Auth"],
+  summary: "Replace recovery codes with a fresh set",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: json(mfaRecoveryCodesSchema) } },
+  responses: {
+    201: {
+      description: "New recovery codes; shown once",
+      content: json(z.object({ recoveryCodes: z.array(z.string()) })),
+    },
+    401: errorResponse("Invalid password or verification code"),
+    409: errorResponse("MFA is not enabled"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/password-reset/request",
+  tags: ["Auth"],
+  summary: "Request a password reset link; the response does not reveal accounts",
+  request: { body: { content: json(passwordResetRequestSchema) } },
+  responses: {
+    202: {
+      description: "Generic acknowledgement",
+      content: json(z.object({ message: z.string() })),
+    },
+    422: errorResponse("Validation error"),
+    429: errorResponse("Too many requests"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/password-reset/confirm",
+  tags: ["Auth"],
+  summary: "Set a new password with a one-time reset token",
+  request: { body: { content: json(passwordResetConfirmSchema) } },
+  responses: {
+    200: {
+      description: "Password updated; refresh sessions were revoked",
+      content: json(z.object({ message: z.string() })),
+    },
+    422: errorResponse("Invalid, expired, used or weak password"),
   },
 });
 

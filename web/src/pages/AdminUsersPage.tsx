@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
-import { ApiError, createUser, listUsers, resetUserPassword, updateUser } from "../api/client";
+import { createUser, listUsers, resetUserPassword, updateUser } from "../api/client";
+import { apiErrorMessage } from "../lib/api-error";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorState, LoadingState } from "../components/PageState";
 import { roleLabel } from "../components/Badges";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 import type { ManagedUser, Role } from "../types";
 
 type Editor = { mode: "create" } | { mode: "edit"; user: ManagedUser } | null;
 
 function errorMessage(caught: unknown, fallback: string): string {
-  if (caught instanceof ApiError && caught.status < 500) return caught.message;
-  return fallback;
+  return apiErrorMessage(caught, fallback);
 }
 
 export function AdminUsersPage() {
@@ -286,7 +286,7 @@ function UserEditor({
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                minLength={10}
+                minLength={12}
                 required
               />
               <p className="form__hint">{t("users.passwordHint")}</p>
@@ -303,7 +303,7 @@ function UserEditor({
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              minLength={10}
+              minLength={12}
               required
             />
           </div>
@@ -383,7 +383,7 @@ function ResetPasswordPanel({
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              minLength={10}
+              minLength={12}
               required
             />
           </div>
@@ -395,7 +395,7 @@ function ResetPasswordPanel({
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              minLength={10}
+              minLength={12}
               required
             />
           </div>

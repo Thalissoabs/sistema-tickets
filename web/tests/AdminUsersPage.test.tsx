@@ -100,14 +100,14 @@ describe("AdminUsersPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "New user" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Carol" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "carol@example.com" } });
-    fireEvent.change(screen.getByLabelText("Temporary password"), { target: { value: "StrongPass123" } });
-    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "StrongPass123" } });
+    fireEvent.change(screen.getByLabelText("Temporary password"), { target: { value: "StrongPass123!" } });
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "StrongPass123!" } });
     fireEvent.click(screen.getByRole("button", { name: "Create user" }));
 
     await waitFor(() => expect(api.createUser).toHaveBeenCalledWith({
       name: "Carol",
       email: "carol@example.com",
-      password: "StrongPass123",
+      password: "StrongPass123!",
       role: "REQUESTER",
     }));
 
@@ -115,12 +115,12 @@ describe("AdminUsersPage", () => {
     const panel = (await screen.findByRole("heading", { name: /Reset password/ })).closest("section");
     if (!panel) throw new Error("reset panel not found");
     fireEvent.change(within(panel).getByLabelText("New password"), {
-      target: { value: "NewStrongPass456" },
+      target: { value: "NewStrongPass456!" },
     });
     fireEvent.change(within(panel).getByLabelText("Confirm password"), {
-      target: { value: "NewStrongPass456" },
+      target: { value: "NewStrongPass456!" },
     });
     fireEvent.click(within(panel).getByRole("button", { name: "Reset password" }));
-    await waitFor(() => expect(api.resetUserPassword).toHaveBeenCalledWith("agent-1", "NewStrongPass456"));
+    await waitFor(() => expect(api.resetUserPassword).toHaveBeenCalledWith("agent-1", "NewStrongPass456!"));
   });
 });

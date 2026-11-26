@@ -1,7 +1,7 @@
 import "dotenv/config";
-import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { passwordIssues } from "../src/domain/password.js";
+import { hashPassword } from "../src/infra/security/passwords.js";
 
 const prisma = new PrismaClient();
 
@@ -21,7 +21,7 @@ if (issues.length > 0) {
 }
 
 async function main(): Promise<void> {
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await hashPassword(password);
   const user = await prisma.user.upsert({
     where: { email },
     update: { name, role: "ADMIN", isActive: true, passwordHash },

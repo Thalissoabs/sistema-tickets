@@ -6,8 +6,8 @@ import { createApp } from "../../src/http/app.js";
 import { prisma } from "../../src/infra/db.js";
 import { hashPassword } from "../../src/infra/security/passwords.js";
 
-const PASSWORD = "StrongPass123";
-const NEW_PASSWORD = "NewStrongPass456";
+const PASSWORD = "StrongPass123!";
+const NEW_PASSWORD = "NewStrongPass456!";
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=",
   "base64",
@@ -17,6 +17,7 @@ let app: Express;
 
 async function cleanDb(): Promise<void> {
   await prisma.emailOutbox.deleteMany();
+  await prisma.emailChangeToken.deleteMany();
   await prisma.attachment.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.comment.deleteMany();
@@ -151,12 +152,29 @@ describe("user administration", () => {
     await createUser("admin@example.com", "ADMIN");
     const targetId = await createUser("agent@example.com", "AGENT");
     const adminToken = await login("admin@example.com");
+    await prisma.mfaChallenge.create({
+      data: { userId: targetId, tokenHash: "pending-mfa-challenge", expiresAt: new Date(Date.now() + 60_000) },
+    });
+    await prisma.emailChangeToken.create({
+      data: {
+        userId: targetId,
+        newEmail: "pending@example.com",
+        tokenHash: "pending-email-change",
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await prisma.passwordResetToken.create({
+      data: { userId: targetId, tokenHash: "pending-reset", expiresAt: new Date(Date.now() + 60_000) },
+    });
 
     const reset = await request(app)
       .post(`/api/v1/users/${targetId}/password`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ password: NEW_PASSWORD });
     expect(reset.status).toBe(204);
+    expect(await prisma.mfaChallenge.count({ where: { userId: targetId } })).toBe(0);
+    expect(await prisma.emailChangeToken.count({ where: { userId: targetId } })).toBe(0);
+    expect(await prisma.passwordResetToken.count({ where: { userId: targetId } })).toBe(0);
 
     const oldLogin = await request(app)
       .post("/api/v1/auth/login")

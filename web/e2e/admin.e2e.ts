@@ -17,8 +17,8 @@ test("admin manages users and company branding", async ({ page }) => {
   await page.getByRole("button", { name: "New user" }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Temporary password").fill("E2eStrongPass123");
-  await page.getByLabel("Confirm password").fill("E2eStrongPass123");
+  await page.getByLabel("Temporary password").fill("E2eStrongPass123!");
+  await page.getByLabel("Confirm password").fill("E2eStrongPass123!");
   await page.getByLabel("Role").selectOption("REQUESTER");
   await page.getByRole("button", { name: "Create user" }).click();
   await expect(page.getByText("User created.")).toBeVisible();

@@ -33,6 +33,9 @@ export function signAccessToken(user: TokenUser, expiresIn?: string): string {
   });
 }
 
+/**
+ * Pins algorithm, issuer, audience and token type before returning claims.
+ */
 export function verifyAccessToken(token: string): AccessPayload {
   let payload: jwt.JwtPayload;
   try {
@@ -61,6 +64,9 @@ export function generateRefreshToken(): string {
   return randomBytes(48).toString("base64url");
 }
 
+/**
+ * Hashes refresh/challenge tokens for at-rest lookup and comparison.
+ */
 export function hashRefreshToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }

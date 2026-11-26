@@ -2,11 +2,12 @@ import { Link, NavLink, Outlet, useLocation, Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useBranding } from "../branding/BrandingContext";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 import { initials } from "../lib/format";
 import type { Role } from "../types";
 import { roleLabel } from "./Badges";
 import { BrandMark } from "./BrandMark";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 export function AppShell() {
   const { user, signOut } = useAuth();
@@ -50,10 +51,22 @@ export function AppShell() {
             <NavLink to="/tickets" className="nav__link">
               {t("nav.tickets")}
             </NavLink>
+            <NavLink
+              to="/account/security"
+              className={
+                user.role === "ADMIN" && !user.mfaEnabled
+                  ? "nav__link nav__link--warning"
+                  : "nav__link"
+              }
+            >
+              {t("nav.security")}
+            </NavLink>
             <NavLink to="/tickets/new" className="button button--primary button--small">
               {t("nav.newTicket")}
             </NavLink>
           </nav>
+
+          <LanguageSwitcher />
 
           <div className="user">
             <span className="avatar" aria-hidden="true">

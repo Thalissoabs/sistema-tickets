@@ -5,7 +5,7 @@ automática (axe-core no navegador real) e checagens manuais de teclado/contrast
 
 ## Resultado da auditoria automática
 
-Ferramenta: **axe-core 4.10.3**, injetado no Chrome que roda o app. Telas
+Ferramenta: **axe-core 4.14.1**, injetado no Chrome que roda o app. Telas
 auditadas em 26/11/2026: login e admin contra o stack Docker, e as demais com a
 API e o Vite em execução.
 
@@ -23,9 +23,19 @@ API e o Vite em execução.
 | Branding (admin, 390 px) | `/admin/settings` | 0 |
 | E-mail (admin) | `/admin/email` | 0 |
 | E-mail (admin, 390 px) | `/admin/email` | 0 |
+| Esqueci a senha | `/forgot-password` | 0 |
+| Redefinir senha | `/reset-password` | 0 |
+| Confirmar novo e-mail | `/confirm-email` | 0 |
+| Segurança da conta | `/account/security` | 0 |
+| Segurança da conta (390 px) | `/account/security` | 0 |
+| Login (PT-BR) | `/login?lang=pt-BR` | 0 |
+| Painel (PT-BR) | `/dashboard` | 0 |
+| Usuários (admin, PT-BR) | `/admin/users` | 0 |
+| Segurança da conta (PT-BR) | `/account/security` | 0 |
 
-O script `web/scripts/axe-admin.mjs` cobre login, as três telas de admin, o
-detalhe de um ticket com anexos e as telas de admin em 390 px
+O script `web/scripts/axe-admin.mjs` cobre login, as três telas de admin, as
+telas de recuperação/confirmação de e-mail, a tela de segurança, o detalhe de um
+ticket com anexos, as telas de admin/segurança em 390 px e quatro telas em PT-BR
 (`npm run audit:axe`), com login real como ADMIN.
 
 Correções aplicadas a partir dos achados:
@@ -60,9 +70,12 @@ npm run audit:axe
 ```
 
 O script abre o login, autentica como ADMIN, percorre `/admin/users`,
-`/admin/settings`, `/admin/email` e o detalhe de um ticket com anexos em
-1280×900 e 390×844 e falha com exit 1 se houver violação. Para as seis telas
-originais, o procedimento manual é carregar o axe no console e rodar
+`/admin/settings`, `/admin/email`, `/forgot-password`, `/reset-password`,
+`/confirm-email` e `/account/security`, além do detalhe de um ticket com anexos
+em 1280×900 e 390×844, e as telas de segurança, painel e usuários em PT-BR, e
+falha com exit 1 se houver violação. O script cobre 17 telas; a tabela acumulada
+tem 21. Para as
+seis telas originais, o procedimento manual é carregar o axe no console e rodar
 `await axe.run()`.
 
 ## Limitações conhecidas

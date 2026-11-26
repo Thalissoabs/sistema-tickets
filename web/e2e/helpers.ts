@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
 export const users = {
-  admin: { email: "admin@tickets.local", password: "Admin123!" },
-  requester: { email: "requester@tickets.local", password: "Requester123!" },
+  admin: { email: "admin@tickets.local", password: "admin12345" },
+  requester: { email: "requester@tickets.local", password: "requester12345" },
 } as const;
 
 export async function login(page: Page, user: { email: string; password: string }): Promise<void> {

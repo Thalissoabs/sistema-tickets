@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENTS,

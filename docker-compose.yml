@@ -1,19 +1,20 @@
-name: sistema-tickets
+name: ${COMPOSE_PROJECT_NAME:-sistema-tickets}
 
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: tickets
-      POSTGRES_PASSWORD: tickets
-      POSTGRES_DB: tickets
+      POSTGRES_USER: ${DB_USER:-tickets}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (run ./install.sh)}
+      POSTGRES_DB: ${DB_NAME:-tickets}
     ports:
-      - "${DB_PORT:-5439}:5432"
+      - "${DB_BIND:-127.0.0.1}:${DB_PORT:-5440}:5432"
     volumes:
       - tickets_data:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tickets -d tickets"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-tickets} -d ${DB_NAME:-tickets}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -23,39 +24,45 @@ services:
       context: ./api
       target: migrate
     environment:
-      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
+      DATABASE_URL: postgresql://${DB_USER:-tickets}:${DB_PASSWORD:?Set DB_PASSWORD in .env}@db:5432/${DB_NAME:-tickets}?schema=public
     depends_on:
       db:
         condition: service_healthy
     restart: "no"
 
   mailpit:
+    profiles: ["demo"]
     image: axllent/mailpit:v1.20.5
+    restart: unless-stopped
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "${MAILPIT_BIND:-127.0.0.1}:${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_BIND:-127.0.0.1}:${MAILPIT_SMTP_PORT:-1025}:1025"
 
   api:
     build:
       context: ./api
       target: runner
+    restart: unless-stopped
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-production}
       PORT: 3001
-      LOG_LEVEL: info
-      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
-      JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-change-before-deploy-2026}
-      CORS_ORIGINS: http://localhost:${WEB_PORT:-8080},http://localhost:5173
-      COOKIE_SECURE: "false"
-      TRUST_PROXY: 1
-      LOGIN_RATE_LIMIT_MAX: 30
-      ENABLE_API_DOCS: "true"
-      ALLOW_PUBLIC_REGISTRATION: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://${DB_USER:-tickets}:${DB_PASSWORD:?Set DB_PASSWORD in .env}@db:5432/${DB_NAME:-tickets}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (run ./install.sh)}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:?Set SETTINGS_ENCRYPTION_KEY in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-5}
+      MFA_RATE_LIMIT_MAX: ${MFA_RATE_LIMIT_MAX:-10}
+      PASSWORD_RESET_RATE_LIMIT_MAX: ${PASSWORD_RESET_RATE_LIMIT_MAX:-5}
+      EMAIL_CHANGE_RATE_LIMIT_MAX: ${EMAIL_CHANGE_RATE_LIMIT_MAX:-5}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
       UPLOAD_DIR: /app/uploads
-      APP_BASE_URL: http://localhost:${WEB_PORT:-8080}
-      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-local-compose-settings-key-change-before-deploy-2026}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
     ports:
-      - "${API_PORT:-3002}:3001"
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-3002}:3001"
     volumes:
       - uploads_data:/app/uploads
     depends_on:
@@ -63,8 +70,6 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
-      mailpit:
-        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health/ready >/dev/null 2>&1 || exit 1"]
       interval: 5s
@@ -77,13 +82,14 @@ services:
       context: ./web
       args:
         VITE_API_URL: /api/v1
+    restart: unless-stopped
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
     depends_on:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -95,8 +101,8 @@ services:
       target: build
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
-      JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-change-before-deploy-2026}
+      DATABASE_URL: postgresql://${DB_USER:-tickets}:${DB_PASSWORD:?Set DB_PASSWORD in .env}@db:5432/${DB_NAME:-tickets}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       LOG_LEVEL: info
     command: ["npx", "tsx", "prisma/seed.ts"]
     depends_on:
@@ -112,8 +118,8 @@ services:
       target: build
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
-      JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-change-before-deploy-2026}
+      DATABASE_URL: postgresql://${DB_USER:-tickets}:${DB_PASSWORD:?Set DB_PASSWORD in .env}@db:5432/${DB_NAME:-tickets}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       LOG_LEVEL: info
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

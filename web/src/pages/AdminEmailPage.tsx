@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import * as api from "../api/client";
-import { ApiError } from "../api/client";
+import { apiErrorMessage } from "../lib/api-error";
 import { useAuth } from "../auth/AuthContext";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 import { formatDateTime } from "../lib/format";
 import type { EmailSettings, EmailSettingsInput } from "../types";
 
@@ -51,7 +51,7 @@ export function AdminEmailPage() {
       })
       .catch((caught) => {
         if (active) {
-          setError(caught instanceof ApiError ? caught.message : t("email.loadError"));
+          setError(apiErrorMessage(caught, "email.loadError"));
         }
       })
       .finally(() => {
@@ -86,7 +86,7 @@ export function AdminEmailPage() {
       applySettings(updated);
       setNotice(t("email.saved"));
     } catch (caught) {
-      setError(caught instanceof ApiError && caught.status < 500 ? caught.message : t("email.error"));
+      setError(apiErrorMessage(caught, "email.error"));
     } finally {
       setSaving(false);
     }
@@ -101,7 +101,7 @@ export function AdminEmailPage() {
       setNotice(t("email.testSent", { email: result.to }));
       applySettings(await api.getEmailSettings());
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : t("email.testFailed"));
+      setError(apiErrorMessage(caught, "email.testFailed"));
     } finally {
       setTesting(false);
     }

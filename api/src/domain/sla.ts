@@ -8,12 +8,18 @@ export const SLA_HOURS: Record<Priority, number> = {
   LOW: 72,
 };
 
+/**
+ * Adds the priority SLA to a reference time; the database stores the absolute deadline.
+ */
 export function computeDueAt(priority: Priority, from: Date = new Date()): Date {
   const hours = SLA_HOURS[priority];
   if (!hours) throw new Error(`Unknown priority: ${priority}`);
   return new Date(from.getTime() + hours * 60 * 60 * 1000);
 }
 
+/**
+ * A ticket is overdue strictly after its due instant.
+ */
 export function isOverdue(dueAt: Date, now: Date = new Date()): boolean {
   return dueAt.getTime() < now.getTime();
 }

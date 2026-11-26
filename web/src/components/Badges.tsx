@@ -1,6 +1,6 @@
 import type { Priority, Status } from "../types";
-import { t } from "../i18n/en";
-import type { TranslationKey } from "../i18n/en";
+import { t } from "../i18n";
+import type { TranslationKey } from "../i18n";
 
 const statusClass: Record<Status, string> = {
   OPEN: "open",

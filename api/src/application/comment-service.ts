@@ -7,6 +7,9 @@ import { logger } from "../infra/logger.js";
 
 const authorSelect = { id: true, name: true, email: true, role: true } as const;
 
+/**
+ * Lists comments only after the ticket ACL has authorized the actor.
+ */
 export async function listComments(ticketId: string, actor: Actor) {
   await findTicketForActor(ticketId, actor);
   const comments = await prisma.comment.findMany({
@@ -27,6 +30,9 @@ export async function listComments(ticketId: string, actor: Actor) {
   }));
 }
 
+/**
+ * Adds a comment and activity row in one transaction, then queues notification outside it.
+ */
 export async function addComment(ticketId: string, actor: Actor, body: string) {
   const ticket = await findTicketForActor(ticketId, actor);
   if (ticket.status === "CLOSED") {
@@ -58,6 +64,9 @@ export async function addComment(ticketId: string, actor: Actor, body: string) {
   return comment;
 }
 
+/**
+ * Returns the ticket timeline after the same ACL check as the ticket itself.
+ */
 export async function listActivity(ticketId: string, actor: Actor) {
   await findTicketForActor(ticketId, actor);
   return prisma.activityLog.findMany({

@@ -12,6 +12,9 @@ export const attachmentSelect = {
 
 export type AttachmentRow = Prisma.AttachmentGetPayload<{ select: typeof attachmentSelect }>;
 
+/**
+ * Hides generated storage names and absolute paths from API responses.
+ */
 export function serializeAttachment(attachment: AttachmentRow) {
   return {
     ...attachment,

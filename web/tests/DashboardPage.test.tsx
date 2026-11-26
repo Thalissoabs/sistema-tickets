@@ -11,6 +11,12 @@ vi.mock("../src/api/client", () => ({
   listTickets: vi.fn(),
 }));
 
+vi.mock("../src/auth/AuthContext", () => ({
+  useAuth: () => ({
+    user: { id: "u1", name: "Agent", email: "agent@example.com", role: "AGENT", mfaEnabled: true },
+  }),
+}));
+
 const stats: Stats = {
   total: 12,
   byStatus: { OPEN: 4, IN_PROGRESS: 3, RESOLVED: 2, CLOSED: 3 },

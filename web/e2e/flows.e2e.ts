@@ -37,10 +37,10 @@ test("requester creates a ticket, admin replies, requester sees the reply", asyn
   await openTicketByTitle(page, title);
 
   await expect(
-    page.locator("#action-assignee").locator("option", { hasText: "Support Agent" }),
+    page.locator("#action-assignee").locator("option", { hasText: "Agent" }),
   ).toHaveCount(1);
   await page.locator("#action-status").selectOption("IN_PROGRESS");
-  await page.locator("#action-assignee").selectOption({ label: "Support Agent" });
+  await page.locator("#action-assignee").selectOption({ label: "Agent" });
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Ticket updated.")).toBeVisible();
 

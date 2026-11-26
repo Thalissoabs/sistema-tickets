@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import * as api from "../api/client";
 import { AttachmentPicker } from "../components/AttachmentPicker";
 import { TicketForm } from "../components/TicketForm";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 import type { CreateTicketInput } from "../types";
 
 export function NewTicketPage() {

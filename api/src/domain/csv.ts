@@ -6,6 +6,9 @@ export function csvEscape(value: unknown): string {
   return text;
 }
 
+/**
+ * Serializes a spreadsheet with CRLF rows and a UTF-8 BOM for Excel.
+ */
 export function toCsv(headers: string[], rows: unknown[][]): string {
   const lines = [headers, ...rows].map((row) => row.map(csvEscape).join(","));
   return `${lines.join("\r\n")}\r\n`;

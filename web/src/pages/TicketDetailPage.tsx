@@ -2,15 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import * as api from "../api/client";
-import { ApiError } from "../api/client";
+import { apiErrorMessage } from "../lib/api-error";
 import { useAuth } from "../auth/AuthContext";
 import { ActivityTimeline } from "../components/ActivityTimeline";
 import { AttachmentList } from "../components/AttachmentList";
 import { AttachmentPicker } from "../components/AttachmentPicker";
 import { categoryLabel, PriorityBadge, StatusBadge } from "../components/Badges";
 import { ErrorState, LoadingState } from "../components/PageState";
-import { t } from "../i18n/en";
-import type { TranslationKey } from "../i18n/en";
+import { t } from "../i18n";
+import type { TranslationKey } from "../i18n";
 import { MAX_ATTACHMENTS } from "../lib/attachments";
 import { formatDateTime, formatRelative, initials, isOverdue } from "../lib/format";
 import type {
@@ -125,7 +125,7 @@ export function TicketDetailPage() {
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2500);
     } catch (caught) {
-      setActionError(caught instanceof ApiError ? caught.message : t("ticket.updateError"));
+      setActionError(apiErrorMessage(caught, "ticket.updateError"));
     } finally {
       setSaving(false);
     }
@@ -178,7 +178,7 @@ export function TicketDetailPage() {
       setActivities(await api.listActivity(ticket.id));
     } catch (caught) {
       setAttachmentError(
-        caught instanceof ApiError ? caught.message : t("ticket.uploadError"),
+        apiErrorMessage(caught, "ticket.uploadError"),
       );
     } finally {
       setUploadingAttachments(false);

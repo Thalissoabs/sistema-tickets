@@ -22,6 +22,9 @@ export interface UploadFile {
   buffer: Buffer;
 }
 
+/**
+ * Validates bytes, enforces limits and writes files before the database rows; failures remove orphans.
+ */
 export async function addAttachments(
   ticketId: string,
   actor: Actor,
@@ -53,6 +56,9 @@ export async function addAttachments(
     );
   }
 
+  // The extension is only a hint: detectAttachment checks magic bytes. Storage
+  // names are generated, never derived from user input, so the path cannot
+  // escape the uploads directory.
   const prepared = files.map((file) => {
     if (file.buffer.length > MAX_ATTACHMENT_BYTES) {
       throw new UnprocessableError("Each attachment must be 10 MB or smaller");
@@ -131,6 +137,9 @@ export async function addAttachments(
   }
 }
 
+/**
+ * Resolves the attachment through the ticket ACL before reading from disk.
+ */
 export async function getAttachmentForDownload(id: string, actor: Actor) {
   const attachment = await prisma.attachment.findUnique({
     where: { id },

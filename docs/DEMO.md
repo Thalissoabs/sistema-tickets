@@ -6,6 +6,13 @@ recommended path because it exercises nginx, the API and PostgreSQL together.
 ## Setup
 
 ```bash
+./install.sh --demo
+```
+
+O instalador cria o `.env` com segredos locais, sobe o perfil `demo` (inclui
+Mailpit) e roda o seed. Para uma stack já instalada, os comandos manuais são:
+
+```bash
 docker compose up -d --build
 docker compose run --rm seed
 ```
@@ -16,11 +23,14 @@ Open **http://localhost:8080**. Mailpit (local SMTP inbox) is at
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@tickets.local` | `Admin123!` |
-| Agent | `agent@tickets.local` | `Agent123!` |
-| Requester | `requester@tickets.local` | `Requester123!` |
+| Admin | `admin@tickets.local` | `admin12345` |
+| Agent | `agent@tickets.local` | `agent12345` |
+| Requester | `requester@tickets.local` | `requester12345` |
 
-These are demo-only credentials. Never use them in a real deployment.
+These are demo-only credentials. Never use them in a real deployment. They
+intentionally bypass the strong password policy; passwords created or changed
+through the API require 12+ characters with uppercase, lowercase, a number and a
+symbol.
 
 ## 1 — Staff overview
 
@@ -63,7 +73,7 @@ to the ticket and never embed the file.
 
 1. Sign out, sign in as **admin**.
 2. Search for the title from step 3 and open it.
-3. Set **Status** to **In progress**, assign **Support Agent**, click **Save changes**.
+3. Set **Status** to **In progress**, assign **Agent**, click **Save changes**.
 4. Write a comment and click **Add comment**.
 
 **Expected:** the header badge changes, the history records both changes, and the
@@ -97,20 +107,59 @@ is clipped horizontally.
 **Expected:** “Skip to content” appears, moves focus to `#main`, and the next Tab
 enters the page content. Focus rings stay visible.
 
+## 8 — Optional: two-factor authentication
+
+1. Sign in as **admin** and open **Enable MFA** in the navigation.
+2. Scan the QR code with an authenticator app (or copy the manual secret).
+3. Enter the current six-digit code and confirm.
+4. Save the eight recovery codes shown once; they are not displayed again.
+5. Sign out and sign in again: the password is followed by the authenticator
+   code. Use a recovery code to prove the fallback works.
+
+**Expected:** the code is required after the password; a recovery code works
+once and is then consumed; the admin navigation stops showing the MFA reminder.
+
+## 9 — Password reset
+
+1. Sign out and open **Forgot your password?** on the login page.
+2. Submit the requester's e-mail.
+3. In Mailpit, open the reset message and follow the link.
+4. Choose a new password, then sign in with it; the old password and old refresh
+   session must fail.
+
+**Expected:** the request shows the same generic confirmation for known and
+unknown addresses; the link is single-use and expires after 30 minutes; the
+reset does not disable MFA if it was enabled.
+
+## 10 — Language
+
+1. On the sign-in page, change **Language** to **Português (Brasil)**.
+2. Reload the page.
+
+**Expected:** the interface, dates and validation messages are in Portuguese;
+the choice survives the reload. The e-mail templates for the recipient's locale
+are also localized (the reset test above uses the current UI locale).
+
+## 11 — Email change
+
+1. Sign in as a user and open **Security**.
+2. In **Email address**, enter a new address and the current password; submit.
+3. Open the new address in Mailpit and follow the confirmation link.
+4. Sign in again with the new address.
+
+**Expected:** the old address remains active until confirmation; the link is
+single-use and expires after 30 minutes; the old address receives a notice; the
+old refresh session no longer rotates.
+
 ## Reset the demo
 
 ```bash
-# Docker project used by this walkthrough
-DB_PORT=5440 API_PORT=3002 WEB_PORT=8080 \
-  docker compose -p sistema-tickets-e2e down -v
-DB_PORT=5440 API_PORT=3002 WEB_PORT=8080 \
-  docker compose -p sistema-tickets-e2e up -d
-docker compose -p sistema-tickets-e2e run --rm seed
+docker compose down -v
+./install.sh --demo --force --non-interactive
 ```
 
-The first run applies migrations automatically and the seed recreates the three
-users plus five tickets. `down -v` also clears uploads, branding and the SMTP
-configuration.
+O `down -v` também apaga uploads, branding, SMTP e todos os dados. O instalador
+recria o `.env` (reaproveitando os segredos existentes), migra e roda o seed.
 
 ## Talking points
 
@@ -119,9 +168,10 @@ configuration.
 - **Security:** short-lived access token in memory, rotating httpOnly refresh
   cookie with reuse detection, RBAC and requester isolation, production defaults
   that disable public registration and API docs. See `SECURITY.md`.
-- **Quality gates:** 85 API tests, 24 web tests, 6 Playwright flows, axe audit
-  clean on 12 screens, Docker healthchecks and a CI pipeline with an E2E job.
+- **Quality gates:** 105 API tests, 35 web tests, 10 Playwright flows, axe
+  audit clean on 17 scripted screens in EN + PT-BR, Docker healthchecks and a CI
+  pipeline with an E2E job.
 - **Operations:** one-shot migration job, health endpoints, documented backup and
   rollback. See `docs/DEPLOY.md`.
-- **Scope honesty:** single-tenant by design; self-service password reset, MFA,
-  SSO and inbound e-mail are not in v1.
+- **Scope honesty:** single-tenant by design; SSO and inbound e-mail are not in
+  v1. MFA is TOTP-only and email-dependent flows require SMTP.

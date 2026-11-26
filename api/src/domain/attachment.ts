@@ -46,6 +46,9 @@ function looksLikeUtf8(buffer: Buffer): boolean {
   }
 }
 
+/**
+ * Strips directories and control characters, then caps the name used for display and headers.
+ */
 export function sanitizeOriginalName(name: string): string {
   const base = path
     .basename(name)
@@ -99,6 +102,9 @@ export function detectAttachment(fileName: string, buffer: Buffer): string | nul
   return null;
 }
 
+/**
+ * Builds a safe ASCII fallback plus the RFC 5987 UTF-8 filename.
+ */
 export function contentDisposition(fileName: string): string {
   const fallback = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;

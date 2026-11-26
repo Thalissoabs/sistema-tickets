@@ -41,10 +41,16 @@ async function ensureSettings(): Promise<SettingsRow> {
   });
 }
 
+/**
+ * Returns public branding, creating the singleton settings row when needed.
+ */
 export async function getBranding(): Promise<Branding> {
   return toBranding(await ensureSettings());
 }
 
+/**
+ * Replaces the logo atomically from the API perspective and removes the previous file on success.
+ */
 export async function updateBranding(input: {
   companyName?: string | undefined;
   logo?: Buffer | undefined;
@@ -95,6 +101,9 @@ export async function updateBranding(input: {
   }
 }
 
+/**
+ * Clears logo metadata and best-effort deletes the stored file.
+ */
 export async function removeLogo(): Promise<Branding> {
   const current = await ensureSettings();
   const updated = await prisma.appSettings.update({
@@ -110,6 +119,9 @@ export async function removeLogo(): Promise<Branding> {
   return toBranding(updated);
 }
 
+/**
+ * Reads the current logo through a basename guard; a missing file behaves like no logo.
+ */
 export async function readLogo(): Promise<{ buffer: Buffer; mime: string } | null> {
   const settings = await ensureSettings();
   if (!settings.logoFileName) return null;

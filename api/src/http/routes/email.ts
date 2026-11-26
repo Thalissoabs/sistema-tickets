@@ -29,7 +29,7 @@ emailRouter.post(
   "/test",
   asyncHandler(async (req, res) => {
     const to = req.user!.email;
-    const result = await emailService.sendTestEmail(to);
+    const result = await emailService.sendTestEmail(to, req.user!.locale);
     res.json({ message: "Test email sent", ...result });
   }),
 );

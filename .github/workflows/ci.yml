@@ -81,6 +81,15 @@ jobs:
         working-directory: web
         run: npx playwright install --with-deps chromium
 
+      - name: Validate installer syntax
+        run: bash -n install.sh
+
+      - name: Check HTML report
+        run: python scripts/check-report.py
+
+      - name: Create demo environment
+        run: cp .env.example .env
+
       - name: Build the stack
         run: docker compose build
 
@@ -106,6 +115,10 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:8080
         run: npm run e2e
+
+      - name: Audit report HTML
+        working-directory: web
+        run: npm run audit:report
 
       - name: Upload Playwright report
         if: failure()

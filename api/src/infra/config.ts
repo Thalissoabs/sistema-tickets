@@ -19,6 +19,9 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   COOKIE_SECURE: z.enum(["true", "false"]).optional(),
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  MFA_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  PASSWORD_RESET_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  EMAIL_CHANGE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   ENABLE_API_DOCS: z.enum(["true", "false"]).optional(),
   ALLOW_PUBLIC_REGISTRATION: z.enum(["true", "false"]).optional(),
   UPLOAD_DIR: z.string().default("uploads"),
@@ -50,6 +53,9 @@ export const config = {
       ? parsed.data.NODE_ENV === "production"
       : parsed.data.COOKIE_SECURE === "true",
   loginRateLimitMax: parsed.data.LOGIN_RATE_LIMIT_MAX,
+  mfaRateLimitMax: parsed.data.MFA_RATE_LIMIT_MAX,
+  passwordResetRateLimitMax: parsed.data.PASSWORD_RESET_RATE_LIMIT_MAX,
+  emailChangeRateLimitMax: parsed.data.EMAIL_CHANGE_RATE_LIMIT_MAX,
   apiDocsEnabled:
     parsed.data.ENABLE_API_DOCS === undefined
       ? parsed.data.NODE_ENV !== "production"

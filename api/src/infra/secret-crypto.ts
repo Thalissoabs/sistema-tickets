@@ -11,6 +11,9 @@ function encryptionKey(): Buffer {
     .digest();
 }
 
+/**
+ * Encrypts a secret with AES-256-GCM and a versioned, authenticated envelope.
+ */
 export function encryptSecret(value: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv(ALGORITHM, encryptionKey(), iv);
@@ -25,6 +28,9 @@ export function encryptSecret(value: string): string {
   ].join(".");
 }
 
+/**
+ * Returns null for malformed or unauthenticated envelopes; never throws to callers.
+ */
 export function decryptSecret(payload: string | null | undefined): string | null {
   if (!payload) return null;
 

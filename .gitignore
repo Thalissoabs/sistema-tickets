@@ -4,6 +4,8 @@ build/
 coverage/
 .env
 .env.local
+.env.bak.*
+.install-smoke.*
 *.log
 .DS_Store
 api/prisma/*.db

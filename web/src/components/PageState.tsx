@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { t } from "../i18n/en";
+import { t } from "../i18n";
 
 export function Spinner() {
   return <span className="spinner" aria-hidden="true" />;

@@ -6,11 +6,12 @@ import { prisma } from "../../src/infra/db.js";
 import { hashPassword } from "../../src/infra/security/passwords.js";
 import { computeDueAt } from "../../src/domain/sla.js";
 
-const PASSWORD = "StrongPass123";
+const PASSWORD = "StrongPass123!";
 let app: Express;
 
 async function cleanDb(): Promise<void> {
   await prisma.emailOutbox.deleteMany();
+  await prisma.emailChangeToken.deleteMany();
   await prisma.attachment.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.comment.deleteMany();
