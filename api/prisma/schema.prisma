@@ -42,6 +42,7 @@ enum ActivityAction {
   ASSIGNED
   COMMENT_ADDED
   TICKET_UPDATED
+  ATTACHMENT_ADDED
 }
 
 model User {
@@ -59,6 +60,7 @@ model User {
   comments        Comment[]
   activities      ActivityLog[]
   refreshTokens   RefreshToken[]
+  attachments     Attachment[]   @relation("uploader")
 
   @@map("users")
 }
@@ -69,7 +71,21 @@ model AppSettings {
   logoFileName  String?   @map("logo_file_name")
   logoMime      String?   @map("logo_mime")
   logoUpdatedAt DateTime? @map("logo_updated_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  smtpHost                  String?   @map("smtp_host")
+  smtpPort                  Int?      @map("smtp_port")
+  smtpSecure                String?   @map("smtp_secure")
+  smtpUser                  String?   @map("smtp_user")
+  smtpPasswordEncrypted     String?   @map("smtp_password_encrypted")
+  smtpFromName              String?   @map("smtp_from_name")
+  smtpFromEmail             String?   @map("smtp_from_email")
+  smtpReplyTo               String?   @map("smtp_reply_to")
+  emailNotificationsEnabled Boolean   @default(false) @map("email_notifications_enabled")
+  smtpLastTestAt            DateTime? @map("smtp_last_test_at")
+  smtpLastTestOk            Boolean?  @map("smtp_last_test_ok")
+  smtpLastTestError         String?   @map("smtp_last_test_error")
+
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")
 }
@@ -107,10 +123,11 @@ model Ticket {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  createdBy  User          @relation("created", fields: [createdById], references: [id])
-  assignedTo User?         @relation("assigned", fields: [assignedToId], references: [id])
-  comments   Comment[]
-  activities ActivityLog[]
+  createdBy   User          @relation("created", fields: [createdById], references: [id])
+  assignedTo  User?         @relation("assigned", fields: [assignedToId], references: [id])
+  comments    Comment[]
+  activities  ActivityLog[]
+  attachments Attachment[]
 
   @@index([status, priority])
   @@index([dueAt])
@@ -126,11 +143,50 @@ model Comment {
   body      String
   createdAt DateTime @default(now()) @map("created_at")
 
-  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author User   @relation(fields: [authorId], references: [id])
+  ticket      Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User         @relation(fields: [authorId], references: [id])
+  attachments Attachment[]
 
   @@index([ticketId, createdAt])
   @@map("comments")
+}
+
+model Attachment {
+  id           String   @id @default(cuid())
+  ticketId     String   @map("ticket_id")
+  commentId    String?  @map("comment_id")
+  uploaderId   String   @map("uploader_id")
+  originalName String   @map("original_name")
+  storageName  String   @map("storage_name")
+  mimeType     String   @map("mime_type")
+  size         Int
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  ticket   Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  comment  Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  uploader User     @relation("uploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([commentId])
+  @@map("attachments")
+}
+
+model EmailOutbox {
+  id            String    @id @default(cuid())
+  to            String
+  subject       String
+  text          String
+  html          String
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  sentAt        DateTime? @map("sent_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, nextAttemptAt])
+  @@map("email_outbox")
 }
 
 model ActivityLog {

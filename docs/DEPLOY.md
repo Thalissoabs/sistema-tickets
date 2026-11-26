@@ -20,6 +20,8 @@ them to the internet unchanged.
 | `ENABLE_API_DOCS` | no | `false` |
 | `ALLOW_PUBLIC_REGISTRATION` | no | `false` (enable only for self-service signup) |
 | `UPLOAD_DIR` | no | `/app/uploads` (must match the mounted volume) |
+| `APP_BASE_URL` | yes | Public web origin used in e-mail links (e.g. `https://helpdesk.example.com`) |
+| `SETTINGS_ENCRYPTION_KEY` | yes | Random value for encrypting SMTP passwords; keep stable across restarts |
 | `LOG_LEVEL` | no | `info` |
 | `SEED_*` | no | never set in production |
 
@@ -97,10 +99,11 @@ rate limiting use the proxy IP or trust a spoofed header.
 - Swagger (`/api/v1/docs`) is disabled in production; if you enable it
   temporarily, it needs the API CSP and unpkg access.
 
-## Database and logo backups
+## Database and file backups
 
 Take a database backup **before every migration** and keep an off-host copy.
-The logo lives on the uploads volume, so back it up in the same run.
+Logos and ticket attachments live on the uploads volume, so back it up in the
+same run.
 
 ```bash
 # Compose: database
@@ -116,7 +119,23 @@ pg_dump "$DATABASE_URL" -Fc -f "tickets-$(date +%F-%H%M).dump"
 
 For a native deployment, archive `UPLOAD_DIR` with the same retention as the
 database. The volume name depends on the Compose project (`-p`), so check
-`docker volume ls` first.
+`docker volume ls` first. Attachments are stored under `<UPLOAD_DIR>/attachments`;
+the logo sits at the volume root.
+
+## SMTP and notifications
+
+Configure SMTP at **Admin → Email**. The password is encrypted with
+`SETTINGS_ENCRYPTION_KEY` and never returned by the API. Use **Send test email**
+before enabling notifications; the test goes to the logged-in admin.
+
+- **Production:** real SMTP relay with STARTTLS/SSL; allow outbound TCP to the
+  chosen port. Do not expose Mailpit (ports 1025/8025) on the public host.
+- **Local/demo:** the compose stack includes Mailpit at http://localhost:8025
+  (SMTP `mailpit:1025` inside the network). It has no authentication.
+- The API queues mail in `email_outbox` and retries failed deliveries with
+  exponential backoff. A single API process runs the worker; multiple replicas
+  need a shared queue or a database lock.
+- Notification messages contain a ticket link, not the attachment bytes.
 
 Restore drill (on a separate database, never first on production):
 
@@ -182,6 +201,9 @@ confirm the refresh cookie survives a page reload.
 - [ ] `ENABLE_API_DOCS=false` and `ALLOW_PUBLIC_REGISTRATION=false`
 - [ ] Admin created with `create-admin`; demo seed not run
 - [ ] Company name/logo configured in `/admin/settings` (optional)
+- [ ] SMTP configured and test e-mail received (if notifications are enabled)
+- [ ] `APP_BASE_URL` uses the public HTTPS origin; `SETTINGS_ENCRYPTION_KEY` stored safely
+- [ ] Mailpit is not exposed in production
 - [ ] Migrations applied and recorded
 - [ ] Backup taken and a restore drill completed
 - [ ] Only 443 exposed; API/DB ports private

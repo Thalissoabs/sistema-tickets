@@ -29,6 +29,12 @@ services:
         condition: service_healthy
     restart: "no"
 
+  mailpit:
+    image: axllent/mailpit:v1.20.5
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   api:
     build:
       context: ./api
@@ -46,6 +52,8 @@ services:
       ENABLE_API_DOCS: "true"
       ALLOW_PUBLIC_REGISTRATION: "true"
       UPLOAD_DIR: /app/uploads
+      APP_BASE_URL: http://localhost:${WEB_PORT:-8080}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-local-compose-settings-key-change-before-deploy-2026}
     ports:
       - "${API_PORT:-3002}:3001"
     volumes:
@@ -55,6 +63,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health/ready >/dev/null 2>&1 || exit 1"]
       interval: 5s

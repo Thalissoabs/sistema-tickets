@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { ActivityTimeline } from "../components/ActivityTimeline";
+import { AttachmentList } from "../components/AttachmentList";
+import { AttachmentPicker } from "../components/AttachmentPicker";
 import { categoryLabel, PriorityBadge, StatusBadge } from "../components/Badges";
 import { ErrorState, LoadingState } from "../components/PageState";
 import { t } from "../i18n/en";
 import type { TranslationKey } from "../i18n/en";
+import { MAX_ATTACHMENTS } from "../lib/attachments";
 import { formatDateTime, formatRelative, initials, isOverdue } from "../lib/format";
 import type {
   Activity,
@@ -30,6 +33,10 @@ const nextStatuses: Record<Status, Status[]> = {
 export function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const location = useLocation();
+  const attachmentWarning = Boolean(
+    (location.state as { attachmentError?: boolean } | null)?.attachmentError,
+  );
 
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -46,8 +53,14 @@ export function TicketDetailPage() {
   const [saved, setSaved] = useState(false);
 
   const [commentText, setCommentText] = useState("");
+  const [commentFiles, setCommentFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
+
+  const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]);
+  const [uploadingAttachments, setUploadingAttachments] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -126,13 +139,49 @@ export function TicketDetailPage() {
     setCommentError(null);
     try {
       const created = await api.addComment(ticket.id, commentText.trim());
-      setComments((current) => [...current, created]);
+      let comment = created;
+      if (commentFiles.length > 0) {
+        try {
+          const uploaded = await api.uploadAttachments(ticket.id, commentFiles, created.id);
+          comment = { ...created, attachments: uploaded };
+        } catch {
+          setCommentError(t("comments.attachmentError"));
+        }
+        setCommentFiles([]);
+      }
+      setComments((current) => [...current, comment]);
       setCommentText("");
       setActivities(await api.listActivity(ticket.id));
     } catch {
       setCommentError(t("comments.error"));
     } finally {
       setSending(false);
+    }
+  }
+
+  async function uploadTicketAttachments(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!ticket || attachmentFiles.length === 0) return;
+
+    setUploadingAttachments(true);
+    setAttachmentError(null);
+    setAttachmentNotice(null);
+    try {
+      const uploaded = await api.uploadAttachments(ticket.id, attachmentFiles);
+      setTicket((current) =>
+        current
+          ? { ...current, attachments: [...(current.attachments ?? []), ...uploaded] }
+          : current,
+      );
+      setAttachmentFiles([]);
+      setAttachmentNotice(t("ticket.uploaded"));
+      setActivities(await api.listActivity(ticket.id));
+    } catch (caught) {
+      setAttachmentError(
+        caught instanceof ApiError ? caught.message : t("ticket.uploadError"),
+      );
+    } finally {
+      setUploadingAttachments(false);
     }
   }
 
@@ -144,6 +193,10 @@ export function TicketDetailPage() {
   const overdue = isOverdue(ticket.dueAt, ticket.status);
   const canManage = user?.role === "AGENT" || user?.role === "ADMIN";
   const isClosed = ticket.status === "CLOSED";
+  const attachmentCount =
+    (ticket.attachments?.length ?? 0) +
+    comments.reduce((total, comment) => total + (comment.attachments?.length ?? 0), 0);
+  const remainingAttachmentSlots = Math.max(0, MAX_ATTACHMENTS - attachmentCount);
 
   return (
     <div className="stack">
@@ -161,11 +214,59 @@ export function TicketDetailPage() {
         <h1>{ticket.title}</h1>
       </header>
 
+      {attachmentWarning ? (
+        <p className="callout callout--warning" role="status">
+          {t("ticket.attachmentWarning")}
+        </p>
+      ) : null}
+
       <div className="detail-grid">
         <div className="stack">
           <section className="card" aria-labelledby="description-title">
             <h2 id="description-title">{t("ticket.description")}</h2>
             <p className="prose">{ticket.description}</p>
+          </section>
+
+          <section className="card" aria-labelledby="attachments-title">
+            <h2 id="attachments-title">{t("ticket.attachments")}</h2>
+            <p className="muted">{t("ticket.attachmentsHint")}</p>
+            {(ticket.attachments ?? []).length > 0 ? (
+              <AttachmentList attachments={ticket.attachments ?? []} />
+            ) : (
+              <p className="muted">{t("ticket.noAttachments")}</p>
+            )}
+
+            {!isClosed && remainingAttachmentSlots > 0 ? (
+              <form className="attachment-form" onSubmit={uploadTicketAttachments}>
+                <AttachmentPicker
+                  id="ticket-attachments"
+                  files={attachmentFiles}
+                  onChange={setAttachmentFiles}
+                  disabled={uploadingAttachments}
+                  maxFiles={remainingAttachmentSlots}
+                />
+                {attachmentError ? (
+                  <p className="form__error" role="alert">
+                    {attachmentError}
+                  </p>
+                ) : null}
+                {attachmentNotice ? (
+                  <p className="form__success" role="status">
+                    {attachmentNotice}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  className="button button--secondary"
+                  disabled={uploadingAttachments || attachmentFiles.length === 0}
+                >
+                  {uploadingAttachments ? t("ticket.uploading") : t("ticket.upload")}
+                </button>
+              </form>
+            ) : null}
+            {!isClosed && remainingAttachmentSlots === 0 ? (
+              <p className="form__hint">{t("ticket.attachmentLimit", { count: MAX_ATTACHMENTS })}</p>
+            ) : null}
           </section>
 
           <section className="card" aria-labelledby="comments-title">
@@ -185,6 +286,7 @@ export function TicketDetailPage() {
                         <time dateTime={comment.createdAt}>{formatRelative(comment.createdAt)}</time>
                       </header>
                       <p>{comment.body}</p>
+                      <AttachmentList attachments={comment.attachments ?? []} />
                     </div>
                   </article>
                 ))}
@@ -206,6 +308,20 @@ export function TicketDetailPage() {
                     required
                   />
                 </div>
+                {remainingAttachmentSlots > 0 ? (
+                  <AttachmentPicker
+                    id="comment-attachments"
+                    files={commentFiles}
+                    onChange={setCommentFiles}
+                    disabled={sending}
+                    maxFiles={remainingAttachmentSlots}
+                  />
+                ) : null}
+                {remainingAttachmentSlots === 0 ? (
+                  <p className="form__hint">
+                    {t("ticket.attachmentLimit", { count: MAX_ATTACHMENTS })}
+                  </p>
+                ) : null}
                 {commentError ? (
                   <p className="form__error" role="alert">
                     {commentError}

@@ -46,6 +46,12 @@ export class UnprocessableError extends AppError {
   }
 }
 
+export class BadGatewayError extends AppError {
+  constructor(message = "Upstream service unavailable", details?: unknown) {
+    super(502, "UPSTREAM_ERROR", message, details);
+  }
+}
+
 export function isAppError(error: unknown): error is AppError {
   return error instanceof AppError;
 }

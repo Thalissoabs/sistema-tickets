@@ -26,7 +26,11 @@ export function errorHandler(
     res.status(tooLarge ? 413 : 422).json({
       error: {
         code: tooLarge ? "PAYLOAD_TOO_LARGE" : "UPLOAD_ERROR",
-        message: tooLarge ? "Logo must be 2 MB or smaller" : error.message,
+        message: tooLarge
+          ? "File is too large"
+          : error.code === "LIMIT_FILE_COUNT"
+            ? "Too many files in one upload"
+            : error.message,
       },
       requestId,
     });

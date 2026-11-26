@@ -22,6 +22,8 @@ const envSchema = z.object({
   ENABLE_API_DOCS: z.enum(["true", "false"]).optional(),
   ALLOW_PUBLIC_REGISTRATION: z.enum(["true", "false"]).optional(),
   UPLOAD_DIR: z.string().default("uploads"),
+  APP_BASE_URL: z.string().url().default("http://localhost:5173"),
+  SETTINGS_ENCRYPTION_KEY: z.string().min(16).optional(),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("15m"),
@@ -57,6 +59,8 @@ export const config = {
       ? parsed.data.NODE_ENV !== "production"
       : parsed.data.ALLOW_PUBLIC_REGISTRATION === "true",
   uploadDir: parsed.data.UPLOAD_DIR,
+  appBaseUrl: parsed.data.APP_BASE_URL.replace(/\/+$/, ""),
+  settingsEncryptionKey: parsed.data.SETTINGS_ENCRYPTION_KEY,
   databaseUrl: parsed.data.DATABASE_URL,
   jwt: {
     secret: parsed.data.JWT_SECRET,

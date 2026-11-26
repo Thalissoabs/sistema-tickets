@@ -2,7 +2,7 @@
 
 Helpdesk ticket management — a production-shaped full-stack application.
 
-**Status:** v1 complete — API, SPA, dashboard, admin users, company branding, Docker, E2E and CI.
+**Status:** v1 complete — API, SPA, dashboard, admin users, company branding, attachments, SMTP notifications, Docker, E2E and CI.
 
 ## Stack
 
@@ -65,8 +65,9 @@ docker compose run --rm seed   # demo users + tickets, first run only
 
 - Web: http://localhost:8080
 - API: http://localhost:3002
+- Mailpit: http://localhost:8025 (SMTP on port 1025, for local delivery tests)
 - Migrations run automatically in the `migrate` service before the API starts.
-- The API stores uploaded logos in the `uploads_data` volume; back it up with the database.
+- The API stores uploaded logos and attachments in the `uploads_data` volume; back it up with the database.
 - Override host ports with `DB_PORT`, `API_PORT` and `WEB_PORT`.
 - The compose file uses a local development JWT secret, HTTP cookies,
   public registration and API docs for the demo; production settings are in
@@ -86,16 +87,23 @@ E2E_BASE_URL=http://localhost:5173 npm run e2e   # or the Vite dev server
 
 The suite covers the staff dashboard, the requester → admin → requester flow
 (create, assign, status change, comment), admin user management, company
-branding, role-based access and login validation.
+branding, attachments, SMTP settings and a real test email through Mailpit,
+role-based access and login validation.
 
 ### Frontend
 
 - Staff dashboard at `/dashboard`: totals, overdue count, average resolution,
   status breakdown with links, response targets and the next deadlines.
 - Admin area: `/admin/users` (create, edit role, activate/deactivate, reset
-  password) and `/admin/settings` (company name and logo).
+  password), `/admin/settings` (company name and logo) and `/admin/email`
+  (SMTP server, sender, test email and notification toggle).
 - Company branding is public: name and logo appear on the sign-in page,
   navigation, footer and favicon.
+- Ticket and comment attachments: up to five files per ticket, 10 MB each, with
+  a download protected by the ticket's permissions.
+- Email notifications for ticket creation, comments, status changes and
+  assignments, queued with retries. Notification e-mails link to the ticket and
+  never embed the files.
 - Ticket list and detail, comments, history, role-aware actions, CSV export.
 - Tables become labelled cards below 640 px; keyboard navigation and focus
   states are covered.
@@ -150,6 +158,16 @@ Base: `http://localhost:3001/api/v1`
 | PUT | `/branding` | ADMIN | Updates the name and/or uploads a logo (multipart, ≤2 MB) |
 | DELETE | `/branding/logo` | ADMIN | Removes the logo |
 
+### Attachments and e-mail
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| POST | `/tickets/:id/attachments` | ticket access | Uploads up to 5 files (10 MB each) to a ticket or comment |
+| GET | `/attachments/:id/download` | ticket access | Downloads a file with the original name |
+| GET | `/email` | ADMIN | SMTP settings; the password is never returned |
+| PUT | `/email` | ADMIN | Updates SMTP settings; the password is encrypted at rest |
+| POST | `/email/test` | ADMIN | Sends a test message to the logged-in admin |
+
 ### Tickets
 
 | Method | Path | Auth | What it does |
@@ -194,9 +212,9 @@ Web tests and E2E:
 
 ```bash
 cd web
-npm test          # 20 component/unit tests
-npm run e2e       # 5 Playwright flows (compose stack required)
+npm test          # 24 component/unit tests
+npm run e2e       # 6 Playwright flows (compose stack required)
 ```
 
-Current evidence: **74 API tests**, **20 web tests**, **5 E2E flows**, axe clean
-on 10 screens (`docs/ACESSIBILIDADE.md`).
+Current evidence: **85 API tests**, **24 web tests**, **6 E2E flows**, axe clean
+on 12 screens (`docs/ACESSIBILIDADE.md`).

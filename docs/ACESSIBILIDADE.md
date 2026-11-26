@@ -14,16 +14,19 @@ API e o Vite em execução.
 | Login | `/login` | 0 |
 | Dashboard | `/dashboard` | 0 |
 | Lista de tickets | `/tickets` | 0 |
-| Detalhe do ticket | `/tickets/:id` | 0 |
+| Detalhe do ticket (com anexos) | `/tickets/:id` | 0 |
 | Novo ticket | `/tickets/new` | 0 |
 | Página não encontrada | `/nope` | 0 |
 | Usuários (admin) | `/admin/users` | 0 |
 | Usuários (admin, 390 px) | `/admin/users` | 0 |
 | Branding (admin) | `/admin/settings` | 0 |
 | Branding (admin, 390 px) | `/admin/settings` | 0 |
+| E-mail (admin) | `/admin/email` | 0 |
+| E-mail (admin, 390 px) | `/admin/email` | 0 |
 
-O script `web/scripts/axe-admin.mjs` cobre login e as telas de admin em desktop
-e mobile (`npm run audit:axe`), com login real como ADMIN.
+O script `web/scripts/axe-admin.mjs` cobre login, as três telas de admin, o
+detalhe de um ticket com anexos e as telas de admin em 390 px
+(`npm run audit:axe`), com login real como ADMIN.
 
 Correções aplicadas a partir dos achados:
 
@@ -56,10 +59,11 @@ cd web
 npm run audit:axe
 ```
 
-O script abre o login, autentica como ADMIN, percorre `/admin/users` e
-`/admin/settings` em 1280×900 e 390×844 e falha com exit 1 se houver violação.
-Para as seis telas originais, o procedimento manual é carregar o axe no console e
-rodar `await axe.run()`.
+O script abre o login, autentica como ADMIN, percorre `/admin/users`,
+`/admin/settings`, `/admin/email` e o detalhe de um ticket com anexos em
+1280×900 e 390×844 e falha com exit 1 se houver violação. Para as seis telas
+originais, o procedimento manual é carregar o axe no console e rodar
+`await axe.run()`.
 
 ## Limitações conhecidas
 

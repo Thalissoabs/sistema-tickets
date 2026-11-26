@@ -53,17 +53,17 @@ current rate limiter is in-memory per process (see known limits).
 ```
 api/src/
   domain/        SLA, status machine, password policy, CSV escaping — no I/O
-  application/   auth, ticket, comment, user and branding use cases; Prisma transactions
+  application/   auth, ticket, comment, user, branding, attachment and email use cases; Prisma transactions
   http/          Express app, routes, schemas, middleware, error mapping
-  infra/         config, Prisma client, logger, password/token helpers
+  infra/         config, Prisma client, logger, password/token/crypto helpers
   openapi/       registry that generates the OpenAPI 3.0 document
 web/src/
   api/           typed fetch client, token refresh, ApiError
   auth/          AuthContext (access token in memory)
   branding/      public company name/logo context and favicon
-  components/    layout, brand mark, badges, states, forms, timeline
-  pages/         login, list, detail, create, dashboard, admin users/settings, 404
-  lib/           formatting and dashboard helpers
+  components/    layout, brand mark, badges, states, forms, attachments, timeline
+  pages/         login, list, detail, create, dashboard, admin users/settings/email, 404
+  lib/           formatting, attachment validation and dashboard helpers
   i18n/          key-based English strings
 ```
 
@@ -172,7 +172,9 @@ erDiagram
 | `tickets` | Requests | `number` autoincrement → `TK-0001`, `status`, `priority`, `category`, `due_at`, `resolved_at`, `closed_at` |
 | `comments` | Conversation | `ticket_id`, `author_id`, `body` |
 | `activity_logs` | Audit trail | `action`, `from_value`, `to_value`, `metadata` JSON |
-| `app_settings` | Singleton deployment settings | `company_name`, `logo_file_name`, `logo_mime`, `logo_updated_at` |
+| `attachments` | Files on tickets/comments | `ticket_id`, `comment_id`, original/storage name, MIME, size |
+| `email_outbox` | Durable notification queue | recipient, subject, text/html, status, attempts, next attempt |
+| `app_settings` | Singleton deployment settings | branding plus SMTP host/port/security/encrypted password and sender |
 
 Indexes cover `tickets(status, priority)`, `due_at`, `assigned_to_id`,
 `created_by_id`, `comments(ticket_id, created_at)` and
@@ -191,6 +193,8 @@ production (`ENABLE_API_DOCS`).
 | Auth | `POST /auth/register` (optional), `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
 | Users | `GET /users`, `POST /users`, `PATCH /users/:id`, `POST /users/:id/password` |
 | Branding | `GET /branding`, `GET /branding/logo`, `PUT /branding`, `DELETE /branding/logo` |
+| Attachments | `POST /tickets/:id/attachments`, `GET /attachments/:id/download` |
+| Email | `GET/PUT /email`, `POST /email/test` |
 | Tickets | `GET/POST /tickets`, `GET/PATCH /tickets/:id`, `GET /tickets/stats`, `GET /tickets/export.csv` |
 | Collaboration | `GET/POST /tickets/:id/comments`, `GET /tickets/:id/activity` |
 | Ops | `GET /health`, `GET /health/ready` |
@@ -201,9 +205,11 @@ production (`ENABLE_API_DOCS`).
 - Access token lives in module memory; page reload calls `/auth/refresh` and
   restores the session from the httpOnly cookie.
 - `RequireAuth` gates the shell; `RequireRole` protects `/dashboard` and the
-  admin routes `/admin/users` and `/admin/settings`.
+  admin routes `/admin/users`, `/admin/settings` and `/admin/email`.
 - Branding is loaded once from the public `/branding` endpoint; the company name
   and logo flow into the login page, navigation, footer and favicon.
+- Attachments are uploaded after the ticket/comment is created; their download
+  URLs always point back through the API, never to a public file path.
 - All API errors become `ApiError` with status/code, so pages can distinguish
   validation, auth and generic failures.
 - Strings live in `src/i18n/en.ts` behind `t(key, vars)`, ready for a second locale.
@@ -229,10 +235,13 @@ production (`ENABLE_API_DOCS`).
 ## Known limits and trade-offs
 
 - Single tenant; no organisation table. A second customer needs a second deployment.
-- Logos live on a local/volume filesystem; multi-replica deployments need shared
-  object storage instead.
+- Logos and attachments live on a local/volume filesystem; multi-replica
+  deployments need shared object storage instead.
+- The email outbox is processed by a single in-process worker; multiple API
+  replicas need a shared queue/worker or a database lock.
+- SMTP is outbound only; inbound email and bounce handling are out of scope.
 - In-memory rate limits and no shared cache; scale-out requires Redis or edge limits.
-- No attachments, e-mail notifications, self-service password reset, MFA or SSO in v1.
+- No self-service password reset, MFA or SSO in v1.
 - Bcrypt truncates inputs beyond 72 bytes; the password policy accepts up to 128
   characters (documented in `SECURITY.md`).
 - The dashboard computes “needs attention” from two API calls instead of a

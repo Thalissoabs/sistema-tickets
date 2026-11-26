@@ -11,6 +11,8 @@ const PASSWORD = "StrongPass123";
 let app: Express;
 
 async function cleanDb(): Promise<void> {
+  await prisma.emailOutbox.deleteMany();
+  await prisma.attachment.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.comment.deleteMany();
   await prisma.ticket.deleteMany();
@@ -235,6 +237,10 @@ describe("OpenAPI", () => {
         "/api/v1/users/{id}/password",
         "/api/v1/branding",
         "/api/v1/branding/logo",
+        "/api/v1/email",
+        "/api/v1/email/test",
+        "/api/v1/tickets/{id}/attachments",
+        "/api/v1/attachments/{id}/download",
         "/api/v1/tickets",
         "/api/v1/tickets/{id}",
         "/api/v1/tickets/{id}/comments",

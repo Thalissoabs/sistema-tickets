@@ -1,8 +1,11 @@
 import type {
   Activity,
+  Attachment,
   Branding,
   Comment,
   CreateTicketInput,
+  EmailSettings,
+  EmailSettingsInput,
   ManagedUser,
   Paginated,
   Role,
@@ -167,6 +170,41 @@ export async function addComment(ticketId: string, body: string): Promise<Commen
 export async function listActivity(ticketId: string): Promise<Activity[]> {
   const data = await request<{ activities: Activity[] }>(`/tickets/${ticketId}/activity`);
   return data.activities;
+}
+
+export async function uploadAttachments(
+  ticketId: string,
+  files: File[],
+  commentId?: string,
+): Promise<Attachment[]> {
+  const formData = new FormData();
+  for (const file of files) formData.append("files", file);
+  if (commentId) formData.append("commentId", commentId);
+
+  const data = await request<{ attachments: Attachment[] }>(`/tickets/${ticketId}/attachments`, {
+    method: "POST",
+    body: formData,
+  });
+  return data.attachments;
+}
+
+export async function getEmailSettings(): Promise<EmailSettings> {
+  const data = await request<{ email: EmailSettings }>("/email");
+  return data.email;
+}
+
+export async function updateEmailSettings(input: EmailSettingsInput): Promise<EmailSettings> {
+  const data = await request<{ email: EmailSettings }>("/email", {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return data.email;
+}
+
+export async function sendTestEmail(): Promise<{ messageId: string; to: string }> {
+  return request<{ message: string; messageId: string; to: string }>("/email/test", {
+    method: "POST",
+  });
 }
 
 export async function listAssignableUsers(): Promise<User[]> {

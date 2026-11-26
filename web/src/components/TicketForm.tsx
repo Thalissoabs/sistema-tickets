@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { t } from "../i18n/en";
 import type { Category, CreateTicketInput, Priority } from "../types";
 
@@ -10,9 +10,10 @@ interface TicketFormProps {
   onSubmit: (input: CreateTicketInput) => Promise<void>;
   submitting: boolean;
   error?: string | null;
+  attachmentSlot?: ReactNode;
 }
 
-export function TicketForm({ onSubmit, submitting, error }: TicketFormProps) {
+export function TicketForm({ onSubmit, submitting, error, attachmentSlot }: TicketFormProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("MEDIUM");
@@ -115,6 +116,7 @@ export function TicketForm({ onSubmit, submitting, error }: TicketFormProps) {
       </div>
 
       <p className="form__hint">{t("new.slaHint")}</p>
+      {attachmentSlot}
       {error ? (
         <p className="form__error" role="alert">
           {error}

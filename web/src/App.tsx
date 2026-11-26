@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell, RequireAuth, RequireRole } from "./components/Layout";
+import { AdminEmailPage } from "./pages/AdminEmailPage";
 import { AdminSettingsPage } from "./pages/AdminSettingsPage";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -52,6 +53,14 @@ export function App() {
           element={
             <RequireRole roles={["ADMIN"]}>
               <AdminSettingsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="admin/email"
+          element={
+            <RequireRole roles={["ADMIN"]}>
+              <AdminEmailPage />
             </RequireRole>
           }
         />

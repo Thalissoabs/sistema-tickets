@@ -11,6 +11,8 @@ const PASSWORD = "StrongPass123";
 let app: Express;
 
 async function cleanDb(): Promise<void> {
+  await prisma.emailOutbox.deleteMany();
+  await prisma.attachment.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.comment.deleteMany();
   await prisma.ticket.deleteMany();

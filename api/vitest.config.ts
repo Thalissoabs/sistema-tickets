@@ -12,6 +12,8 @@ export default defineConfig({
       REFRESH_TOKEN_DAYS: "7",
       CORS_ORIGINS: "http://localhost:5173",
       UPLOAD_DIR: "test-uploads",
+      APP_BASE_URL: "http://localhost:5173",
+      SETTINGS_ENCRYPTION_KEY: "test-settings-encryption-key-0123456789",
     },
     globalSetup: ["./tests/global-setup.ts"],
     fileParallelism: false,

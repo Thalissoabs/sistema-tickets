@@ -1,4 +1,5 @@
 import { Router } from "express";
+import multer from "multer";
 import { asyncHandler } from "../async-handler.js";
 import { requireAuth, requireRole } from "../middlewares/auth.js";
 import {
@@ -8,11 +9,22 @@ import {
   updateTicketSchema,
 } from "../schemas/ticket.js";
 import { commentSchema } from "../schemas/comment.js";
+import { attachmentUploadSchema } from "../schemas/attachment.js";
 import * as ticketService from "../../application/ticket-service.js";
 import * as commentService from "../../application/comment-service.js";
+import * as attachmentService from "../../application/attachment-service.js";
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_FILES_PER_REQUEST,
+} from "../../domain/attachment.js";
 import { NotFoundError } from "../errors.js";
 
 export const ticketsRouter = Router();
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_ATTACHMENT_BYTES, files: MAX_FILES_PER_REQUEST },
+});
 
 ticketsRouter.use(requireAuth);
 
@@ -84,6 +96,25 @@ ticketsRouter.get(
     const id = req.params.id;
     if (!id) throw new NotFoundError("Ticket not found");
     res.json({ activities: await commentService.listActivity(id, req.user!) });
+  }),
+);
+
+ticketsRouter.post(
+  "/:id/attachments",
+  upload.array("files", MAX_FILES_PER_REQUEST),
+  asyncHandler(async (req, res) => {
+    const id = req.params.id;
+    if (!id) throw new NotFoundError("Ticket not found");
+
+    const input = attachmentUploadSchema.parse({ commentId: req.body?.commentId });
+    const files = Array.isArray(req.files) ? req.files : [];
+    const attachments = await attachmentService.addAttachments(
+      id,
+      req.user!,
+      files.map((file) => ({ originalName: file.originalname, buffer: file.buffer })),
+      input.commentId,
+    );
+    res.status(201).json({ attachments });
   }),
 );
 

@@ -4,6 +4,9 @@ import { computeDueAt, formatTicketNumber } from "../domain/sla.js";
 import { toCsv } from "../domain/csv.js";
 import { assertTransition, timestampsFor } from "../domain/ticket-status.js";
 import { ConflictError, NotFoundError, UnprocessableError } from "../http/errors.js";
+import { attachmentSelect, serializeAttachment } from "./attachment-view.js";
+import { notifyTicketCreated, notifyTicketUpdated } from "./email-service.js";
+import { logger } from "../infra/logger.js";
 import type { z } from "zod";
 import type {
   createTicketSchema,
@@ -19,10 +22,23 @@ const ticketInclude = {
   assignedTo: { select: userSelect },
 } as const;
 
-type TicketWithRelations = Prisma.TicketGetPayload<{ include: typeof ticketInclude }>;
+const ticketDetailInclude = {
+  ...ticketInclude,
+  attachments: {
+    where: { commentId: null },
+    orderBy: { createdAt: "asc" },
+    select: attachmentSelect,
+  },
+} as const;
 
-export function serializeTicket(ticket: TicketWithRelations) {
-  return { ...ticket, reference: formatTicketNumber(ticket.number) };
+type TicketWithRelations = Prisma.TicketGetPayload<{ include: typeof ticketInclude }>;
+type TicketDetail = Prisma.TicketGetPayload<{ include: typeof ticketDetailInclude }>;
+
+export function serializeTicket(ticket: TicketWithRelations | TicketDetail) {
+  const base = { ...ticket, reference: formatTicketNumber(ticket.number) };
+  return "attachments" in ticket
+    ? { ...base, attachments: ticket.attachments.map(serializeAttachment) }
+    : base;
 }
 
 export interface Actor {
@@ -73,6 +89,10 @@ export async function createTicket(
     });
 
     return created;
+  });
+
+  await notifyTicketCreated(ticket.id).catch((error) => {
+    logger.error({ err: error, ticketId: ticket.id }, "Could not queue ticket-created email");
   });
 
   return serializeTicket(ticket);
@@ -145,7 +165,13 @@ export async function findTicketForActor(id: string, actor: Actor) {
 }
 
 export async function getTicket(id: string, actor: Actor) {
-  return serializeTicket(await findTicketForActor(id, actor));
+  const ticket = await prisma.ticket.findFirst({
+    where: { id, ...(actor.role === "REQUESTER" ? { createdById: actor.id } : {}) },
+    include: ticketDetailInclude,
+  });
+
+  if (!ticket) throw new NotFoundError("Ticket not found");
+  return serializeTicket(ticket);
 }
 
 export async function updateTicket(
@@ -159,10 +185,13 @@ export async function updateTicket(
 
   const data: Prisma.TicketUpdateInput = {};
   const activities: Prisma.ActivityLogCreateManyInput[] = [];
+  let statusChange: { from: string; to: string } | undefined;
+  let assignmentChanged = false;
 
   if (input.status && input.status !== current.status) {
     assertTransition(current.status, input.status);
     Object.assign(data, { status: input.status, ...timestampsFor(input.status) });
+    statusChange = { from: current.status, to: input.status };
     activities.push({
       ticketId: id,
       actorId: actor.id,
@@ -187,6 +216,7 @@ export async function updateTicket(
   if (input.assignedToId !== undefined && input.assignedToId !== current.assignedToId) {
     if (input.assignedToId) await assertAssignable(input.assignedToId);
     data.assignedTo = input.assignedToId ? { connect: { id: input.assignedToId } } : { disconnect: true };
+    assignmentChanged = true;
     activities.push({
       ticketId: id,
       actorId: actor.id,
@@ -227,6 +257,15 @@ export async function updateTicket(
     if (activities.length > 0) await tx.activityLog.createMany({ data: activities });
     return ticket;
   });
+
+  if (statusChange || assignmentChanged) {
+    await notifyTicketUpdated(id, actor, {
+      ...(statusChange ? { status: statusChange } : {}),
+      ...(assignmentChanged ? { assignedToId: input.assignedToId ?? null } : {}),
+    }).catch((error) => {
+      logger.error({ err: error, ticketId: id }, "Could not queue ticket-updated email");
+    });
+  }
 
   return serializeTicket(updated);
 }

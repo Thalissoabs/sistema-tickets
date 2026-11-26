@@ -37,6 +37,9 @@ export function AppShell() {
                 <NavLink to="/admin/settings" className="nav__link">
                   {t("nav.settings")}
                 </NavLink>
+                <NavLink to="/admin/email" className="nav__link">
+                  {t("nav.email")}
+                </NavLink>
               </>
             ) : null}
             {user.role !== "REQUESTER" ? (

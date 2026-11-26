@@ -45,7 +45,9 @@ admins, and an attacker with a stolen access or refresh token.
 | CSV | Formula prefixes are escaped; export capped at 5,000 rows |
 | Audit | Ticket mutation + activity row in the same transaction; closed tickets immutable |
 | Admin users | Role/active changes and password resets require ADMIN; cannot remove own admin access or the last active admin; changes revoke sessions |
-| Uploads | PNG/JPEG/WebP by magic bytes, 2 MB limit, SVG rejected, generated filenames, `nosniff`, public only for the logo |
+| Uploads | Logo PNG/JPEG/WebP by magic bytes, 2 MB; ticket files PDF/images/OOXML/text/CSV by magic bytes, 10 MB each, max 5 per ticket, generated filenames, `nosniff`, force download |
+| Attachments | Every download re-checks ticket access; requesters can only see their own tickets; no public file URL |
+| E-mail | SMTP password encrypted at rest (AES-256-GCM), never returned; admin-only settings; test recipient fixed to the logged-in admin; outbox deduplicates delivery attempts |
 | Secrets | `.env` ignored; `.env.example` has placeholders only; JWT secret length enforced |
 
 ## Findings from the 2026-11-26 review
@@ -70,6 +72,13 @@ admins, and an attacker with a stolen access or refresh token.
    filenames with `X-Content-Type-Options: nosniff`.
 8. **Admin user management** cannot demote/deactivate the acting admin or remove
    the last active admin; role changes and password resets revoke refresh tokens.
+9. **Ticket attachments** are validated by magic bytes, reject SVG/executables,
+   use generated storage names, force a download and re-check ticket access on
+   every request. The per-ticket limit is enforced server-side.
+10. **SMTP credentials** are encrypted with AES-256-GCM using a dedicated
+    environment key (JWT-derived fallback for local demo) and never returned by
+    the API. Notifications are queued in `email_outbox`, so an SMTP outage does
+    not fail ticket operations.
 
 ### Accepted / mitigated
 
@@ -97,14 +106,26 @@ admins, and an attacker with a stolen access or refresh token.
    its own policy. Add a strict SPA CSP when the docs path is separated.
 7. **HSTS is not set by the app.** Terminate TLS at the proxy and add HSTS there;
    see `docs/DEPLOY.md`.
-8. **The logo volume is only as protected as the host.** Anyone with host access
-   can replace the file; keep the volume permissions private and include it in
-   backups. Multi-replica deployments need shared storage (ADR 0006).
+8. **The logo/upload volume is only as protected as the host.** Anyone with host
+   access can replace files; keep the volume permissions private and include it
+   in backups. Multi-replica deployments need shared storage (ADR 0006).
+9. **No antivirus scanning of attachments.** Allowed types are rendered as
+   downloads, never executed, and SVG is rejected; a malicious PDF/OOXML remains
+   a risk if the user opens it in a vulnerable client. A production deployment
+   should add an AV scan (ClamAV or a service) before serving files.
+10. **SMTP settings are admin-controlled.** An admin can point the server at an
+    internal host; this is a trusted-admin capability, but restrict the admin role
+    accordingly. There is no inbound e-mail or bounce processing.
+11. **Mailpit is for local/demo use only.** It has no authentication; never expose
+    ports 8025/1025 on a public host.
 
 ## Secret handling
 
 - `JWT_SECRET` must be at least 32 random characters and unique per deployment.
-- The compose file ships a local development secret; it must not be reused.
+- `SETTINGS_ENCRYPTION_KEY` should be a separate random value for SMTP passwords;
+  if omitted, the JWT secret is hashed as a local fallback. Rotating it makes the
+  stored SMTP password unreadable; the admin must enter it again.
+- The compose file ships local development secrets; they must not be reused.
 - Database credentials belong in the platform secret store or an untracked `.env`.
 - Rotating `JWT_SECRET` invalidates all access tokens; refresh tokens remain valid
   until revoked. Revoke sessions in the database when rotating after an incident.
@@ -126,6 +147,7 @@ must be triaged here before release.
 ## Residual risk
 
 The main residual risks are a dependency-level DoS in Zod (not reachable with the
-current input shapes), credential stuffing without MFA, and operational mistakes
-around TLS/cookies. The deployment checklist in [`docs/DEPLOY.md`](docs/DEPLOY.md)
-covers the last one.
+current input shapes), credential stuffing without MFA, malicious attachment
+content opened outside the app, and operational mistakes around TLS/cookies.
+The deployment checklist in [`docs/DEPLOY.md`](docs/DEPLOY.md) covers the last
+one.

@@ -44,6 +44,18 @@ export interface Ticket {
   updatedAt: string;
   createdBy: UserSummary;
   assignedTo: UserSummary | null;
+  attachments?: Attachment[];
+}
+
+export interface Attachment {
+  id: string;
+  commentId: string | null;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+  downloadUrl: string;
+  uploader: { id: string; name: string };
 }
 
 export interface Comment {
@@ -52,7 +64,36 @@ export interface Comment {
   body: string;
   createdAt: string;
   author: User;
+  attachments: Attachment[];
 }
+
+export interface EmailSettings {
+  enabled: boolean;
+  host: string;
+  port: number;
+  secure: "starttls" | "ssl" | "none";
+  username: string;
+  fromName: string;
+  fromEmail: string;
+  replyTo: string;
+  passwordConfigured: boolean;
+  lastTestAt: string | null;
+  lastTestOk: boolean | null;
+  lastTestError: string | null;
+}
+
+export type EmailSettingsInput = {
+  enabled: boolean;
+  host: string;
+  port: number;
+  secure: "starttls" | "ssl" | "none";
+  username: string;
+  password?: string;
+  clearPassword?: boolean;
+  fromName: string;
+  fromEmail: string;
+  replyTo: string;
+};
 
 export type ActivityAction =
   | "TICKET_CREATED"
@@ -60,7 +101,8 @@ export type ActivityAction =
   | "PRIORITY_CHANGED"
   | "ASSIGNED"
   | "COMMENT_ADDED"
-  | "TICKET_UPDATED";
+  | "TICKET_UPDATED"
+  | "ATTACHMENT_ADDED";
 
 export interface Activity {
   id: string;

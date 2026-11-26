@@ -12,6 +12,8 @@ import { requestId } from "./middlewares/request-id.js";
 import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
 import { brandingRouter } from "./routes/branding.js";
+import { emailRouter } from "./routes/email.js";
+import { attachmentsRouter } from "./routes/attachments.js";
 import { ticketsRouter } from "./routes/tickets.js";
 import { docsRouter } from "./routes/docs.js";
 import { errorHandler } from "./middlewares/error-handler.js";
@@ -86,6 +88,8 @@ export function createApp() {
   app.use("/api/v1/branding", brandingRouter);
   if (config.apiDocsEnabled) app.use("/api/v1", docsRouter);
   app.use("/api/v1/users", usersRouter);
+  app.use("/api/v1/email", emailRouter);
+  app.use("/api/v1/attachments", attachmentsRouter);
   app.use("/api/v1/tickets", ticketsRouter);
 
   app.use(notFound);

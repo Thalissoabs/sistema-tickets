@@ -5,6 +5,7 @@ extendZodWithOpenApi(z);
 import { loginSchema, registerSchema } from "../http/schemas/auth.js";
 import { createUserSchema, listUsersQuerySchema, resetPasswordSchema, updateUserSchema } from "../http/schemas/user.js";
 import { brandingUpdateSchema } from "../http/schemas/branding.js";
+import { emailSettingsSchema } from "../http/schemas/email.js";
 import {
   createTicketSchema,
   exportQuerySchema,
@@ -37,6 +38,7 @@ const Action = z.enum([
   "ASSIGNED",
   "COMMENT_ADDED",
   "TICKET_UPDATED",
+  "ATTACHMENT_ADDED",
 ]);
 
 const User = registry.register(
@@ -48,6 +50,20 @@ const User = registry.register(
     role: Role,
     isActive: z.boolean().optional(),
     createdAt: z.string().datetime().optional(),
+  }),
+);
+
+const Attachment = registry.register(
+  "Attachment",
+  z.object({
+    id: z.string(),
+    commentId: z.string().nullable(),
+    originalName: z.string(),
+    mimeType: z.string(),
+    size: z.number().int(),
+    createdAt: z.string().datetime(),
+    downloadUrl: z.string(),
+    uploader: z.object({ id: z.string(), name: z.string() }),
   }),
 );
 
@@ -69,6 +85,7 @@ const Ticket = registry.register(
     updatedAt: z.string().datetime(),
     createdBy: User,
     assignedTo: User.nullable(),
+    attachments: z.array(Attachment).optional(),
   }),
 );
 
@@ -80,6 +97,7 @@ const Comment = registry.register(
     body: z.string(),
     createdAt: z.string().datetime(),
     author: User,
+    attachments: z.array(Attachment).optional(),
   }),
 );
 
@@ -108,6 +126,24 @@ const Error = registry.register(
 const json = (schema: z.ZodTypeAny) => ({ "application/json": { schema } });
 const errorResponse = (description: string) => ({ description, content: json(Error) });
 const idParams = z.object({ id: z.string() });
+
+const EmailSettings = registry.register(
+  "EmailSettings",
+  z.object({
+    enabled: z.boolean(),
+    host: z.string(),
+    port: z.number().int(),
+    secure: z.enum(["starttls", "ssl", "none"]),
+    username: z.string(),
+    fromName: z.string(),
+    fromEmail: z.string(),
+    replyTo: z.string(),
+    passwordConfigured: z.boolean(),
+    lastTestAt: z.string().datetime().nullable(),
+    lastTestOk: z.boolean().nullable(),
+    lastTestError: z.string().nullable(),
+  }),
+);
 
 registry.registerPath({
   method: "post",
@@ -307,6 +343,48 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
+  path: "/api/v1/email",
+  tags: ["Email"],
+  summary: "Read SMTP settings (the password is never returned)",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: "Email settings", content: json(z.object({ email: EmailSettings })) },
+    403: errorResponse("Requires ADMIN"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/email",
+  tags: ["Email"],
+  summary: "Update SMTP settings",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: json(emailSettingsSchema) } },
+  responses: {
+    200: { description: "Updated settings", content: json(z.object({ email: EmailSettings })) },
+    403: errorResponse("Requires ADMIN"),
+    422: errorResponse("Validation error"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/email/test",
+  tags: ["Email"],
+  summary: "Send a test email to the logged-in admin",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "Test sent",
+      content: json(z.object({ message: z.string(), messageId: z.string(), to: z.string() })),
+    },
+    403: errorResponse("Requires ADMIN"),
+    502: errorResponse("SMTP delivery failed"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
   path: "/api/v1/tickets",
   tags: ["Tickets"],
   summary: "List tickets with pagination and filters",
@@ -438,6 +516,58 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "post",
+  path: "/api/v1/tickets/{id}/attachments",
+  tags: ["Attachments"],
+  summary: "Upload up to five files to a ticket or a comment",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: idParams,
+    body: {
+      content: {
+        "multipart/form-data": {
+          schema: z.object({
+            files: z.string().openapi({ type: "string", format: "binary" }),
+            commentId: z.string().optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "Attachments stored",
+      content: json(z.object({ attachments: z.array(Attachment) })),
+    },
+    403: errorResponse("Requires access to the ticket"),
+    404: errorResponse("Ticket or comment not found"),
+    409: errorResponse("The ticket is closed"),
+    413: errorResponse("A file is larger than 10 MB"),
+    422: errorResponse("Invalid file type, too many files or attachment limit reached"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/attachments/{id}/download",
+  tags: ["Attachments"],
+  summary: "Download an attachment if the caller can access its ticket",
+  security: [{ bearerAuth: [] }],
+  request: { params: idParams },
+  responses: {
+    200: {
+      description: "File bytes",
+      content: {
+        "application/octet-stream": {
+          schema: z.any().openapi({ type: "string", format: "binary" }),
+        },
+      },
+    },
+    404: errorResponse("Attachment not found or no access"),
+  },
+});
+
+registry.registerPath({
   method: "get",
   path: "/api/v1/tickets/{id}/activity",
   tags: ["Activity"],
@@ -466,6 +596,8 @@ export const openApiDocument = new OpenApiGeneratorV3(registry.definitions).gene
     { name: "Auth", description: "Registration, login and token rotation" },
     { name: "Users", description: "User administration" },
     { name: "Branding", description: "Company name and logo" },
+    { name: "Email", description: "SMTP notifications" },
+    { name: "Attachments", description: "Ticket and comment files" },
     { name: "Tickets", description: "Ticket lifecycle" },
     { name: "Comments", description: "Conversation on a ticket" },
     { name: "Activity", description: "Audit timeline" },

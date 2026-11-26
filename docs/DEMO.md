@@ -10,7 +10,9 @@ docker compose up -d --build
 docker compose run --rm seed
 ```
 
-Open **http://localhost:8080**.
+Open **http://localhost:8080**. Mailpit (local SMTP inbox) is at
+**http://localhost:8025**; the SMTP host from inside the compose network is
+`mailpit`, port `1025`.
 
 | Role | Email | Password |
 |---|---|---|
@@ -35,18 +37,27 @@ already set and only open tickets are listed.
 1. Still as **admin**, click **Users**.
 2. Create a user, edit their role, deactivate them and reset a password.
 3. Open **Settings**, change the company name and upload a square logo.
+4. Open **Email**, enable notifications, use host `mailpit`, port `1025`,
+   security **No encryption**, sender `support@example.test`, save, then
+   **Send test email**.
 
 **Expected:** the name and logo update immediately in the header, footer,
-sign-in page and favicon. Deactivated users can no longer sign in.
+sign-in page and favicon. Deactivated users can no longer sign in. The test
+message arrives in Mailpit at http://localhost:8025.
 
 ## 3 — A requester opens a ticket
 
 1. Sign out and sign in as **requester**.
 2. The heading is **My tickets** and the table shows only this requester's tickets.
-3. Click **New ticket**, fill a title and description, choose **High**, submit.
+3. Click **New ticket**, fill a title and description, choose **High**, attach a
+   PDF or image, submit.
+4. Open the ticket and open the attachment; add another file in the
+   **Attachments** panel.
 
 **Expected:** the new ticket detail opens with reference `TK-000N`, status
-**Open** and the SLA due date calculated from High (8 hours).
+**Open**, the SLA due date calculated from High (8 hours), and the file
+available only to people with access to the ticket. Notification e-mails link
+to the ticket and never embed the file.
 
 ## 4 — Staff triage and reply
 
@@ -98,7 +109,8 @@ docker compose -p sistema-tickets-e2e run --rm seed
 ```
 
 The first run applies migrations automatically and the seed recreates the three
-users plus five tickets.
+users plus five tickets. `down -v` also clears uploads, branding and the SMTP
+configuration.
 
 ## Talking points
 
@@ -107,9 +119,9 @@ users plus five tickets.
 - **Security:** short-lived access token in memory, rotating httpOnly refresh
   cookie with reuse detection, RBAC and requester isolation, production defaults
   that disable public registration and API docs. See `SECURITY.md`.
-- **Quality gates:** 74 API tests, 20 web tests, 5 Playwright flows, axe audit
-  clean on 10 screens, Docker healthchecks and a CI pipeline with an E2E job.
+- **Quality gates:** 85 API tests, 24 web tests, 6 Playwright flows, axe audit
+  clean on 12 screens, Docker healthchecks and a CI pipeline with an E2E job.
 - **Operations:** one-shot migration job, health endpoints, documented backup and
   rollback. See `docs/DEPLOY.md`.
-- **Scope honesty:** single-tenant by design; attachments, e-mail notifications,
-  self-service password reset, MFA and SSO are not in v1.
+- **Scope honesty:** single-tenant by design; self-service password reset, MFA,
+  SSO and inbound e-mail are not in v1.

@@ -1556,3 +1556,149 @@ textarea[aria-invalid="true"] {
     white-space: nowrap;
   }
 }
+
+/* Attachments */
+.callout {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.callout--warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.attachment-form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.attachment-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.attachment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.attachment__icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 6px;
+  background: var(--cyan-soft);
+  color: #0e7490;
+  font-weight: 800;
+}
+
+.attachment__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.attachment__meta a {
+  font-weight: 600;
+}
+
+.attachment-picker__list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.attachment-picker__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.attachment-picker__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+/* Email settings */
+.field--port {
+  max-width: 140px;
+}
+
+.email-test {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.email-test__error {
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .email-test {
+    flex-direction: column;
+  }
+
+  .field--port {
+    max-width: none;
+  }
+}
+
+.field--check > label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field--check > label > input[type="checkbox"] {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.field--check .form__hint {
+  font-weight: 400;
+}
+
+.field--check label {
+  align-items: flex-start;
+}
+
+.field--check .form__hint {
+  display: block;
+  margin: 0;
+}

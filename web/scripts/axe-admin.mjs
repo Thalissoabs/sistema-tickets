@@ -52,6 +52,23 @@ try {
   await page.getByRole("heading", { name: "Company branding" }).waitFor();
   await audit("admin-settings");
 
+  await page.goto(`${base}/admin/email`);
+  await page.getByRole("heading", { name: "Email notifications" }).waitFor();
+  await audit("admin-email");
+
+  await page.goto(`${base}/tickets`);
+  await page
+    .locator("table tbody tr")
+    .first()
+    .waitFor({ state: "visible", timeout: 10_000 })
+    .catch(() => undefined);
+  const firstTicket = page.locator("table tbody tr a.table__title").first();
+  if ((await firstTicket.count()) > 0) {
+    await firstTicket.click();
+    await page.waitForURL(/\/tickets\/[^/]+$/);
+    await audit("ticket-detail-attachments");
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/admin/users`);
   await page.getByRole("heading", { name: "Users", level: 1 }).waitFor();
@@ -60,6 +77,10 @@ try {
   await page.goto(`${base}/admin/settings`);
   await page.getByRole("heading", { name: "Company branding" }).waitFor();
   await audit("admin-settings-mobile");
+
+  await page.goto(`${base}/admin/email`);
+  await page.getByRole("heading", { name: "Email notifications" }).waitFor();
+  await audit("admin-email-mobile");
 } finally {
   await browser.close();
 }
