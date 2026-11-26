@@ -60,6 +60,22 @@ Base: `http://localhost:3001/api/v1`
 | POST | `/users` | ADMIN | Creates a user with any role |
 | GET | `/users` | ADMIN/AGENT | Lists active users (optional `?role=`) |
 
+### Tickets
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| POST | `/tickets` | any | Creates a ticket; SLA due date comes from priority |
+| GET | `/tickets` | any | Paginated list (`page`, `pageSize`, `status`, `priority`, `category`, `assignedToId`, `q`, `sort`, `order`) |
+| GET | `/tickets/:id` | any | Ticket detail (requesters only see their own) |
+| PATCH | `/tickets/:id` | ADMIN/AGENT | Status, priority, assignee, title, description, category |
+| GET | `/tickets/stats` | ADMIN/AGENT | Counts by status, overdue, average resolution time |
+
+- Requesters see **only their own** tickets; asking for someone else's returns **404** (does not leak existence).
+- Status follows `OPEN → IN_PROGRESS → RESOLVED → CLOSED`; `RESOLVED → IN_PROGRESS` reopens. Anything else is **409** with the allowed transitions.
+- `CLOSED` is immutable; assignment only accepts active AGENT/ADMIN users (422 otherwise).
+- Changing priority recalculates `dueAt` from the ticket's creation time.
+- Every creation and mutation writes an `activity_logs` row.
+
 - Access token: JWT, 15 minutes, sent as `Authorization: Bearer <token>`.
 - Refresh token: opaque, `httpOnly` cookie scoped to `/api/v1/auth`, rotated on every use. Reuse of a rotated token revokes the whole session family.
 - Errors always return `{ error: { code, message, details? }, requestId }`.

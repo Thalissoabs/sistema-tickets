@@ -11,6 +11,7 @@ import { prisma } from "../infra/db.js";
 import { requestId } from "./middlewares/request-id.js";
 import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
+import { ticketsRouter } from "./routes/tickets.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { notFound } from "./middlewares/not-found.js";
 
@@ -69,6 +70,7 @@ export function createApp() {
 
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/users", usersRouter);
+  app.use("/api/v1/tickets", ticketsRouter);
 
   app.use(notFound);
   app.use(errorHandler);
