@@ -1,0 +1,53 @@
+import type { NextFunction, Request, Response } from "express";
+import { Prisma } from "@prisma/client";
+import { ZodError } from "zod";
+import { isAppError } from "../errors.js";
+import { logger } from "../../infra/logger.js";
+
+export function errorHandler(
+  error: unknown,
+  req: Request,
+  res: Response,
+  _next: NextFunction,
+): void {
+  const requestId = res.locals.requestId as string | undefined;
+
+  if (error instanceof ZodError) {
+    res.status(422).json({
+      error: { code: "VALIDATION_ERROR", message: "Invalid request payload", details: error.flatten() },
+      requestId,
+    });
+    return;
+  }
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") {
+      res.status(409).json({
+        error: { code: "CONFLICT", message: "Resource already exists", details: error.meta },
+        requestId,
+      });
+      return;
+    }
+    if (error.code === "P2025") {
+      res.status(404).json({
+        error: { code: "NOT_FOUND", message: "Resource not found" },
+        requestId,
+      });
+      return;
+    }
+  }
+
+  if (isAppError(error)) {
+    res.status(error.statusCode).json({
+      error: { code: error.code, message: error.message, details: error.details },
+      requestId,
+    });
+    return;
+  }
+
+  logger.error({ err: error, method: req.method, url: req.originalUrl, requestId }, "Unhandled error");
+  res.status(500).json({
+    error: { code: "INTERNAL_ERROR", message: "Internal server error" },
+    requestId,
+  });
+}

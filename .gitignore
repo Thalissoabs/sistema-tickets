@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.local
+*.log
+.DS_Store
+api/prisma/*.db
+web/tsconfig.tsbuildinfo
+playwright-report/
+test-results/

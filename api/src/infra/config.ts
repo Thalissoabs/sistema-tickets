@@ -1,0 +1,43 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(3001),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+  CORS_ORIGINS: z
+    .string()
+    .default("http://localhost:5173")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+  DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  JWT_EXPIRES_IN: z.string().default("15m"),
+  REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(7),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  const details = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+  throw new Error(`Invalid environment configuration:\n${details.join("\n")}`);
+}
+
+export const config = {
+  env: parsed.data.NODE_ENV,
+  isTest: parsed.data.NODE_ENV === "test",
+  isProduction: parsed.data.NODE_ENV === "production",
+  port: parsed.data.PORT,
+  logLevel: parsed.data.LOG_LEVEL,
+  corsOrigins: parsed.data.CORS_ORIGINS,
+  databaseUrl: parsed.data.DATABASE_URL,
+  jwt: {
+    secret: parsed.data.JWT_SECRET,
+    expiresIn: parsed.data.JWT_EXPIRES_IN,
+  },
+  refreshTokenDays: parsed.data.REFRESH_TOKEN_DAYS,
+};
