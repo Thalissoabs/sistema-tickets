@@ -9,6 +9,8 @@ import { config } from "../infra/config.js";
 import { logger } from "../infra/logger.js";
 import { prisma } from "../infra/db.js";
 import { requestId } from "./middlewares/request-id.js";
+import { authRouter } from "./routes/auth.js";
+import { usersRouter } from "./routes/users.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { notFound } from "./middlewares/not-found.js";
 
@@ -64,6 +66,9 @@ export function createApp() {
       next(error);
     }
   });
+
+  app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/users", usersRouter);
 
   app.use(notFound);
   app.use(errorHandler);

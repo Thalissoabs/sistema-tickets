@@ -12,6 +12,14 @@ export function errorHandler(
 ): void {
   const requestId = res.locals.requestId as string | undefined;
 
+  if (error instanceof SyntaxError && "body" in error) {
+    res.status(400).json({
+      error: { code: "INVALID_JSON", message: "Request body is not valid JSON" },
+      requestId,
+    });
+    return;
+  }
+
   if (error instanceof ZodError) {
     res.status(422).json({
       error: { code: "VALIDATION_ERROR", message: "Invalid request payload", details: error.flatten() },
