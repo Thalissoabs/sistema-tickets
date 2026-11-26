@@ -48,33 +48,36 @@ model User {
   id           String   @id @default(cuid())
   email        String   @unique
   name         String
-  passwordHash String
+  passwordHash String   @map("password_hash")
   role         Role     @default(REQUESTER)
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   createdTickets  Ticket[]       @relation("created")
   assignedTickets Ticket[]       @relation("assigned")
   comments        Comment[]
   activities      ActivityLog[]
   refreshTokens   RefreshToken[]
+
+  @@map("users")
 }
 
 model RefreshToken {
   id        String    @id @default(cuid())
-  tokenHash String    @unique
-  userId    String
-  expiresAt DateTime
-  revokedAt DateTime?
-  userAgent String?
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  userAgent String?   @map("user_agent")
   ip        String?
-  createdAt DateTime  @default(now())
+  createdAt DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model Ticket {
@@ -85,13 +88,13 @@ model Ticket {
   priority     Priority  @default(MEDIUM)
   status       Status    @default(OPEN)
   category     Category  @default(OTHER)
-  dueAt        DateTime
-  resolvedAt   DateTime?
-  closedAt     DateTime?
-  createdById  String
-  assignedToId String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  dueAt        DateTime  @map("due_at")
+  resolvedAt   DateTime? @map("resolved_at")
+  closedAt     DateTime? @map("closed_at")
+  createdById  String    @map("created_by_id")
+  assignedToId String?   @map("assigned_to_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
   createdBy  User          @relation("created", fields: [createdById], references: [id])
   assignedTo User?         @relation("assigned", fields: [assignedToId], references: [id])
@@ -102,33 +105,36 @@ model Ticket {
   @@index([dueAt])
   @@index([assignedToId])
   @@index([createdById])
+  @@map("tickets")
 }
 
 model Comment {
   id        String   @id @default(cuid())
-  ticketId  String
-  authorId  String
+  ticketId  String   @map("ticket_id")
+  authorId  String   @map("author_id")
   body      String
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
 
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   author User   @relation(fields: [authorId], references: [id])
 
   @@index([ticketId, createdAt])
+  @@map("comments")
 }
 
 model ActivityLog {
   id        String         @id @default(cuid())
-  ticketId  String
-  actorId   String
+  ticketId  String         @map("ticket_id")
+  actorId   String         @map("actor_id")
   action    ActivityAction
-  fromValue String?
-  toValue   String?
+  fromValue String?        @map("from_value")
+  toValue   String?        @map("to_value")
   metadata  Json?
-  createdAt DateTime       @default(now())
+  createdAt DateTime       @default(now()) @map("created_at")
 
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   actor  User   @relation(fields: [actorId], references: [id])
 
   @@index([ticketId, createdAt])
+  @@map("activity_logs")
 }
