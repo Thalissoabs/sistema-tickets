@@ -14,7 +14,7 @@ import { UnauthorizedError } from "../errors.js";
 
 const loginLimiter = rateLimit({
   windowMs: 60_000,
-  limit: 5,
+  limit: config.loginRateLimitMax,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   skip: () => config.isTest,

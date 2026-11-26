@@ -45,6 +45,34 @@ npm run dev
 
 Web: http://localhost:5173
 
+### Docker
+
+The full stack (Postgres, migration job, API and nginx-served web) runs with:
+
+```bash
+docker compose up -d --build
+docker compose run --rm seed   # demo users + tickets, first run only
+```
+
+- Web: http://localhost:8080
+- API: http://localhost:3002
+- Migrations run automatically in the `migrate` service before the API starts.
+- Override host ports with `DB_PORT`, `API_PORT` and `WEB_PORT`.
+- The compose file uses a local development JWT secret and
+  `COOKIE_SECURE=false`; set both properly before exposing it over the internet.
+
+### E2E
+
+```bash
+cd web
+npx playwright install chromium
+npm run e2e                    # expects the compose stack on :8080
+E2E_BASE_URL=http://localhost:5173 npm run e2e   # or the Vite dev server
+```
+
+The suite covers the staff dashboard, the requester → admin → requester flow
+(create, assign, status change, comment), role-based access and login validation.
+
 ### Frontend
 
 - Staff dashboard at `/dashboard`: totals, overdue count, average resolution,

@@ -1,13 +1,14 @@
+name: sistema-tickets
+
 services:
   db:
     image: postgres:16-alpine
-    container_name: sistema-tickets-db
     environment:
       POSTGRES_USER: tickets
       POSTGRES_PASSWORD: tickets
       POSTGRES_DB: tickets
     ports:
-      - "5439:5432"
+      - "${DB_PORT:-5439}:5432"
     volumes:
       - tickets_data:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
@@ -16,6 +17,78 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  migrate:
+    build:
+      context: ./api
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./api
+      target: runner
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
+      JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-change-before-deploy-2026}
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-8080},http://localhost:5173
+      COOKIE_SECURE: "false"
+      TRUST_PROXY: 1
+      LOGIN_RATE_LIMIT_MAX: 30
+    ports:
+      - "${API_PORT:-3002}:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health/ready >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_API_URL: /api/v1
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  seed:
+    profiles: ["tools"]
+    build:
+      context: ./api
+      target: build
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
+      JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-change-before-deploy-2026}
+      LOG_LEVEL: info
+    command: ["npx", "tsx", "prisma/seed.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   tickets_data:

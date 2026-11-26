@@ -16,6 +16,9 @@ const envSchema = z.object({
         .map((origin) => origin.trim())
         .filter(Boolean),
     ),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  COOKIE_SECURE: z.enum(["true", "false"]).optional(),
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("15m"),
@@ -36,6 +39,12 @@ export const config = {
   port: parsed.data.PORT,
   logLevel: parsed.data.LOG_LEVEL,
   corsOrigins: parsed.data.CORS_ORIGINS,
+  trustProxy: parsed.data.TRUST_PROXY,
+  cookieSecure:
+    parsed.data.COOKIE_SECURE === undefined
+      ? parsed.data.NODE_ENV === "production"
+      : parsed.data.COOKIE_SECURE === "true",
+  loginRateLimitMax: parsed.data.LOGIN_RATE_LIMIT_MAX,
   databaseUrl: parsed.data.DATABASE_URL,
   jwt: {
     secret: parsed.data.JWT_SECRET,
