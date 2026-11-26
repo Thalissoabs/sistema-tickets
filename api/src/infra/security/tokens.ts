@@ -22,6 +22,7 @@ export interface AccessPayload {
 /** Short-lived access token. `expiresIn` is overridable for tests only. */
 export function signAccessToken(user: TokenUser, expiresIn?: string): string {
   const options = {
+    algorithm: "HS256" as const,
     expiresIn: (expiresIn ?? config.jwt.expiresIn) as jwt.SignOptions["expiresIn"],
     issuer: ISSUER,
     audience: AUDIENCE,
@@ -36,6 +37,7 @@ export function verifyAccessToken(token: string): AccessPayload {
   let payload: jwt.JwtPayload;
   try {
     payload = jwt.verify(token, config.jwt.secret, {
+      algorithms: ["HS256"],
       issuer: ISSUER,
       audience: AUDIENCE,
     }) as jwt.JwtPayload;

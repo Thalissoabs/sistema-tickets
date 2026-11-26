@@ -19,6 +19,8 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   COOKIE_SECURE: z.enum(["true", "false"]).optional(),
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  ENABLE_API_DOCS: z.enum(["true", "false"]).optional(),
+  ALLOW_PUBLIC_REGISTRATION: z.enum(["true", "false"]).optional(),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("15m"),
@@ -45,6 +47,14 @@ export const config = {
       ? parsed.data.NODE_ENV === "production"
       : parsed.data.COOKIE_SECURE === "true",
   loginRateLimitMax: parsed.data.LOGIN_RATE_LIMIT_MAX,
+  apiDocsEnabled:
+    parsed.data.ENABLE_API_DOCS === undefined
+      ? parsed.data.NODE_ENV !== "production"
+      : parsed.data.ENABLE_API_DOCS === "true",
+  allowPublicRegistration:
+    parsed.data.ALLOW_PUBLIC_REGISTRATION === undefined
+      ? parsed.data.NODE_ENV !== "production"
+      : parsed.data.ALLOW_PUBLIC_REGISTRATION === "true",
   databaseUrl: parsed.data.DATABASE_URL,
   jwt: {
     secret: parsed.data.JWT_SECRET,

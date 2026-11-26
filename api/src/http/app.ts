@@ -82,7 +82,7 @@ export function createApp() {
   });
 
   app.use("/api/v1/auth", authRouter);
-  app.use("/api/v1", docsRouter);
+  if (config.apiDocsEnabled) app.use("/api/v1", docsRouter);
   app.use("/api/v1/users", usersRouter);
   app.use("/api/v1/tickets", ticketsRouter);
 

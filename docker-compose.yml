@@ -43,6 +43,8 @@ services:
       COOKIE_SECURE: "false"
       TRUST_PROXY: 1
       LOGIN_RATE_LIMIT_MAX: 30
+      ENABLE_API_DOCS: "true"
+      ALLOW_PUBLIC_REGISTRATION: "true"
     ports:
       - "${API_PORT:-3002}:3001"
     depends_on:
@@ -84,6 +86,26 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-change-before-deploy-2026}
       LOG_LEVEL: info
     command: ["npx", "tsx", "prisma/seed.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  create-admin:
+    profiles: ["tools"]
+    build:
+      context: ./api
+      target: build
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://tickets:tickets@db:5432/tickets?schema=public
+      JWT_SECRET: ${JWT_SECRET:-local-compose-jwt-secret-change-before-deploy-2026}
+      LOG_LEVEL: info
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+    command: ["npx", "tsx", "prisma/create-admin.ts"]
     depends_on:
       db:
         condition: service_healthy

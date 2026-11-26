@@ -39,6 +39,9 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+// Verified even when the email does not exist so login timing does not reveal accounts.
+const DUMMY_PASSWORD_HASH = "$2a$10$Gk8emCIBeDqXaEMTOmXBHOCO7YWtES46JLOS0XlMmNLmWQrA651Dy";
+
 export async function createUser(input: {
   name: string;
   email: string;
@@ -96,10 +99,9 @@ export async function login(
   });
 
   const invalid = new UnauthorizedError("Invalid email or password");
-  if (!user || !user.isActive) throw invalid;
-
-  const ok = await verifyPassword(input.password, user.passwordHash);
-  if (!ok) throw invalid;
+  const passwordHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+  const ok = await verifyPassword(input.password, passwordHash);
+  if (!user || !user.isActive || !ok) throw invalid;
 
   const { passwordHash: _passwordHash, isActive: _isActive, ...publicUser } = user;
   return issueSession(publicUser, meta);

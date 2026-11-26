@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import { createApp } from "../../src/http/app.js";
+import { config } from "../../src/infra/config.js";
 import { prisma } from "../../src/infra/db.js";
 import { hashPassword } from "../../src/infra/security/passwords.js";
 
@@ -82,6 +83,23 @@ describe("POST /api/v1/auth/register", () => {
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe("CONFLICT");
+  });
+
+  it("can be disabled for private deployments", async () => {
+    const original = config.allowPublicRegistration;
+    config.allowPublicRegistration = false;
+    try {
+      const response = await request(app).post("/api/v1/auth/register").send({
+        name: "Ana Requester",
+        email: "ana@example.com",
+        password: PASSWORD,
+      });
+
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe("FORBIDDEN");
+    } finally {
+      config.allowPublicRegistration = original;
+    }
   });
 });
 

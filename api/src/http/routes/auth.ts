@@ -10,7 +10,7 @@ import {
 } from "../auth-cookies.js";
 import { loginSchema, registerSchema } from "../schemas/auth.js";
 import * as authService from "../../application/auth-service.js";
-import { UnauthorizedError } from "../errors.js";
+import { ForbiddenError, UnauthorizedError } from "../errors.js";
 
 const loginLimiter = rateLimit({
   windowMs: 60_000,
@@ -27,9 +27,17 @@ function meta(req: { ip?: string; header: (name: string) => string | undefined }
 
 export const authRouter = Router();
 
+authRouter.use((_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
+
 authRouter.post(
   "/register",
   asyncHandler(async (req, res) => {
+    if (!config.allowPublicRegistration) {
+      throw new ForbiddenError("Public registration is disabled");
+    }
     const input = registerSchema.parse(req.body);
     const user = await authService.register(input);
     res.status(201).json({ user });

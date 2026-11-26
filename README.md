@@ -2,14 +2,23 @@
 
 Helpdesk ticket management — a production-shaped full-stack application.
 
-**Status:** in development (session 1 — foundation).
+**Status:** v1 complete — API, SPA, dashboard, Docker, E2E and CI.
 
 ## Stack
 
 - **API:** Node.js · TypeScript · Express · Prisma · PostgreSQL
 - **Web:** React · Vite · TypeScript · custom CSS
 - **Quality:** ESLint · Prettier · Vitest · Supertest · Playwright (e2e)
-- **Infra:** Docker Compose · GitHub Actions
+- **Infra:** Docker Compose · nginx · GitHub Actions
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, flows, data model.
+- [`docs/adr/`](docs/adr/) — architecture decision records.
+- [`SECURITY.md`](SECURITY.md) — threat model, controls, review findings.
+- [`docs/DEPLOY.md`](docs/DEPLOY.md) — production environment, TLS, backups, rollback.
+- [`docs/DEMO.md`](docs/DEMO.md) — five-minute walkthrough and reset.
+- [`docs/ACESSIBILIDADE.md`](docs/ACESSIBILIDADE.md) — axe and keyboard evidence.
 
 ## Structure
 
@@ -58,8 +67,9 @@ docker compose run --rm seed   # demo users + tickets, first run only
 - API: http://localhost:3002
 - Migrations run automatically in the `migrate` service before the API starts.
 - Override host ports with `DB_PORT`, `API_PORT` and `WEB_PORT`.
-- The compose file uses a local development JWT secret and
-  `COOKIE_SECURE=false`; set both properly before exposing it over the internet.
+- The compose file uses a local development JWT secret, HTTP cookies,
+  public registration and API docs for the demo; production settings are in
+  [`docs/DEPLOY.md`](docs/DEPLOY.md).
 - If the local dev database is already using port 5439, run the stack under a
   separate project and port to avoid sharing the volume:
   `DB_PORT=5440 docker compose -p sistema-tickets-stack up -d --build`.
@@ -107,6 +117,7 @@ These are seed-only credentials; never reuse them outside local development.
 | `npm test` | Unit tests (Vitest) |
 | `npm run prisma:migrate` | Prisma migrate dev |
 | `npm run prisma:seed` | Seed demo data |
+| `npm run admin:create` | Create/reset an admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
 
 ## API (v1)
 
@@ -136,7 +147,10 @@ Base: `http://localhost:3001/api/v1`
 | POST | `/tickets/:id/comments` | any (own) | Adds a comment; closed tickets reject with 409 |
 | GET | `/tickets/:id/activity` | any (own) | Audit timeline with actor and before/after values |
 
-- OpenAPI 3.0 document: `GET /api/v1/openapi.json` · interactive reference: `GET /api/v1/docs`
+- OpenAPI 3.0 document: `GET /api/v1/openapi.json` · interactive reference:
+  `GET /api/v1/docs` (enabled in development and the compose demo; disabled by
+  default in production).
+- `POST /auth/register` is opt-in in production (`ALLOW_PUBLIC_REGISTRATION`).
 
 - Requesters see **only their own** tickets; asking for someone else's returns **404** (does not leak existence).
 - Status follows `OPEN → IN_PROGRESS → RESOLVED → CLOSED`; `RESOLVED → IN_PROGRESS` reopens. Anything else is **409** with the allowed transitions.
@@ -158,3 +172,14 @@ npm test
 ```
 
 The suite applies migrations automatically before running.
+
+Web tests and E2E:
+
+```bash
+cd web
+npm test          # 15 component/unit tests
+npm run e2e       # 4 Playwright flows (compose stack required)
+```
+
+Current evidence: **65 API tests**, **15 web tests**, **4 E2E flows**, axe clean
+on six screens (`docs/ACESSIBILIDADE.md`).

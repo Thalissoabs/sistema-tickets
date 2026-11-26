@@ -353,7 +353,7 @@ export const openApiDocument = new OpenApiGeneratorV3(registry.definitions).gene
     description:
       "Helpdesk API: authentication, tickets, SLA, assignment, comments and audit trail.",
   },
-  servers: [{ url: "http://localhost:3001", description: "Local development" }],
+  servers: [{ url: "/", description: "Current host" }],
   tags: [
     { name: "Auth", description: "Registration, login and token rotation" },
     { name: "Users", description: "User administration" },

@@ -1,0 +1,106 @@
+# Demo script
+
+A five-minute walkthrough for a reviewer or a customer. The Docker stack is the
+recommended path because it exercises nginx, the API and PostgreSQL together.
+
+## Setup
+
+```bash
+docker compose up -d --build
+docker compose run --rm seed
+```
+
+Open **http://localhost:8080**.
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@tickets.local` | `Admin123!` |
+| Agent | `agent@tickets.local` | `Agent123!` |
+| Requester | `requester@tickets.local` | `Requester123!` |
+
+These are demo-only credentials. Never use them in a real deployment.
+
+## 1 — Staff overview
+
+1. Sign in as **admin**.
+2. Click **Dashboard**.
+3. Point out the four KPIs, the status breakdown and the response targets.
+4. Click the **Open** status row.
+
+**Expected:** the list opens at `/tickets?status=OPEN`, the status filter is
+already set and only open tickets are listed.
+
+## 2 — A requester opens a ticket
+
+1. Sign out and sign in as **requester**.
+2. The heading is **My tickets** and the table shows only this requester's tickets.
+3. Click **New ticket**, fill a title and description, choose **High**, submit.
+
+**Expected:** the new ticket detail opens with reference `TK-000N`, status
+**Open** and the SLA due date calculated from High (8 hours).
+
+## 3 — Staff triage and reply
+
+1. Sign out, sign in as **admin**.
+2. Search for the title from step 2 and open it.
+3. Set **Status** to **In progress**, assign **Support Agent**, click **Save changes**.
+4. Write a comment and click **Add comment**.
+
+**Expected:** the header badge changes, the history records both changes, and the
+comment appears in the conversation. The comment is visibly marked as visible to
+the requester.
+
+## 4 — The requester sees the answer
+
+1. Sign out and sign in as **requester**.
+2. Open the same ticket.
+
+**Expected:** status **In progress** and the staff comment are visible. There is no
+staff **Actions** panel; requesters cannot change status, priority or assignee.
+
+## 5 — Access control
+
+1. Still as **requester**, try `http://localhost:8080/dashboard`.
+
+**Expected:** redirect to **My tickets**; the navigation has no **Dashboard** link.
+
+## 6 — Phone and keyboard
+
+1. Open DevTools → device toolbar → 390 × 844.
+2. Reload the ticket list.
+
+**Expected:** the table becomes labelled cards; the title has its own row; nothing
+is clipped horizontally.
+
+3. Back at desktop width, press **Tab** once and **Enter**.
+
+**Expected:** “Skip to content” appears, moves focus to `#main`, and the next Tab
+enters the page content. Focus rings stay visible.
+
+## Reset the demo
+
+```bash
+# Docker project used by this walkthrough
+DB_PORT=5440 API_PORT=3002 WEB_PORT=8080 \
+  docker compose -p sistema-tickets-e2e down -v
+DB_PORT=5440 API_PORT=3002 WEB_PORT=8080 \
+  docker compose -p sistema-tickets-e2e up -d
+docker compose -p sistema-tickets-e2e run --rm seed
+```
+
+The first run applies migrations automatically and the seed recreates the three
+users plus five tickets.
+
+## Talking points
+
+- **Architecture:** modular monolith with a domain layer; one API, one database,
+  one static SPA. See `docs/ARCHITECTURE.md`.
+- **Security:** short-lived access token in memory, rotating httpOnly refresh
+  cookie with reuse detection, RBAC and requester isolation, production defaults
+  that disable public registration and API docs. See `SECURITY.md`.
+- **Quality gates:** 65 API tests, 15 web tests, 4 Playwright flows, axe audit
+  clean on six screens, Docker healthchecks and a CI pipeline with an E2E job.
+- **Operations:** one-shot migration job, health endpoints, documented backup and
+  rollback. See `docs/DEPLOY.md`.
+- **Scope honesty:** single-tenant by design; attachments, e-mail notifications,
+  password reset, MFA and custom branding are not in v1.

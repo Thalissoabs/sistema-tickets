@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import { createApp } from "../../src/http/app.js";
+import { config } from "../../src/infra/config.js";
 import { prisma } from "../../src/infra/db.js";
 import { hashPassword } from "../../src/infra/security/passwords.js";
 import { computeDueAt } from "../../src/domain/sla.js";
@@ -236,11 +237,31 @@ describe("OpenAPI", () => {
       ]),
     );
     expect(response.body.components.securitySchemes.bearerAuth.scheme).toBe("bearer");
+    expect(response.body.servers[0].url).toBe("/");
   });
 
   it("serves the Swagger UI page", async () => {
     const response = await request(app).get("/api/v1/docs");
     expect(response.status).toBe(200);
     expect(response.text).toContain("swagger-ui");
+  });
+
+  it("serves a syntactically valid Swagger init script", async () => {
+    const response = await request(app).get("/api/v1/docs-init.js");
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("persistAuthorization: true");
+    expect(response.text).toContain("tryItOutEnabled: true");
+  });
+
+  it("can be disabled for private deployments", async () => {
+    const original = config.apiDocsEnabled;
+    config.apiDocsEnabled = false;
+    try {
+      const privateApp = createApp();
+      const response = await request(privateApp).get("/api/v1/docs");
+      expect(response.status).toBe(404);
+    } finally {
+      config.apiDocsEnabled = original;
+    }
   });
 });
