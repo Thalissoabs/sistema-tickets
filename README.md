@@ -45,6 +45,16 @@ npm run dev
 
 Web: http://localhost:5173
 
+### Frontend
+
+- Staff dashboard at `/dashboard`: totals, overdue count, average resolution,
+  status breakdown with links, response targets and the next deadlines.
+- Ticket list and detail, comments, history, role-aware actions, CSV export.
+- Tables become labelled cards below 640 px; keyboard navigation and focus
+  states are covered.
+- Automated axe-core audit and manual keyboard checks are documented in
+  [`docs/ACESSIBILIDADE.md`](docs/ACESSIBILIDADE.md).
+
 ### Demo accounts
 
 | Role | Email | Password |

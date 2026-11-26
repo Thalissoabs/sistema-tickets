@@ -39,7 +39,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="auth">
+    <main className="auth">
       <div className="auth__panel">
         <div className="brand brand--dark">
           <span className="brand__mark" aria-hidden="true">
@@ -54,7 +54,7 @@ export function LoginPage() {
         <h1>{t("auth.title")}</h1>
         <p className="muted">{t("auth.subtitle")}</p>
 
-        <form className="form" onSubmit={handleSubmit} noValidate>
+        <form className="form" onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="email">{t("auth.email")}</label>
             <input
@@ -96,6 +96,6 @@ export function LoginPage() {
           Demo accounts are listed in the project README.
         </p>
       </div>
-    </div>
+    </main>
   );
 }

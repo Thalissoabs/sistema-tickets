@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { AppShell, RequireAuth } from "./components/Layout";
+import { AppShell, RequireAuth, RequireRole } from "./components/Layout";
+import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewTicketPage } from "./pages/NewTicketPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -25,6 +26,15 @@ export function App() {
         }
       >
         <Route index element={<TicketListPage />} />
+        <Route path="tickets" element={<TicketListPage />} />
+        <Route
+          path="dashboard"
+          element={
+            <RequireRole roles={["ADMIN", "AGENT"]}>
+              <DashboardPage />
+            </RequireRole>
+          }
+        />
         <Route path="tickets/new" element={<NewTicketPage />} />
         <Route path="tickets/:id" element={<TicketDetailPage />} />
       </Route>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { t } from "../i18n/en";
 
 export function Spinner() {
   return <span className="spinner" aria-hidden="true" />;
@@ -19,7 +20,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <p>{message}</p>
       {onRetry ? (
         <button type="button" className="button button--secondary" onClick={onRetry}>
-          Try again
+          {t("tickets.retry")}
         </button>
       ) : null}
     </div>

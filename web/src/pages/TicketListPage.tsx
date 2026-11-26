@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import * as api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { t } from "../i18n/en";
@@ -9,17 +9,41 @@ import { EmptyState, ErrorState, LoadingState } from "../components/PageState";
 import { PriorityBadge, StatusBadge } from "../components/Badges";
 import type { Paginated, Priority, Status, Ticket } from "../types";
 
+function parseStatus(value: string | null): Status | "" {
+  return value === "OPEN" || value === "IN_PROGRESS" || value === "RESOLVED" || value === "CLOSED"
+    ? value
+    : "";
+}
+
+function parsePriority(value: string | null): Priority | "" {
+  return value === "LOW" || value === "MEDIUM" || value === "HIGH" || value === "URGENT"
+    ? value
+    : "";
+}
+
 export function TicketListPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tickets, setTickets] = useState<Paginated<Ticket> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<Status | "">("");
-  const [priority, setPriority] = useState<Priority | "">("");
+  const [status, setStatus] = useState<Status | "">(() => parseStatus(searchParams.get("status")));
+  const [priority, setPriority] = useState<Priority | "">(() =>
+    parsePriority(searchParams.get("priority")),
+  );
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const statusParam = searchParams.get("status");
+  const priorityParam = searchParams.get("priority");
+
+  useEffect(() => {
+    setStatus(parseStatus(statusParam));
+    setPriority(parsePriority(priorityParam));
+    setPage(1);
+  }, [statusParam, priorityParam]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), 300);
@@ -64,6 +88,14 @@ export function TicketListPage() {
     setPriority("");
     setQuery("");
     setPage(1);
+    syncFilters("", "");
+  }
+
+  function syncFilters(nextStatus: Status | "", nextPriority: Priority | ""): void {
+    const params = new URLSearchParams();
+    if (nextStatus) params.set("status", nextStatus);
+    if (nextPriority) params.set("priority", nextPriority);
+    setSearchParams(params, { replace: true });
   }
 
   return (
@@ -96,8 +128,10 @@ export function TicketListPage() {
             id="filter-status"
             value={status}
             onChange={(event) => {
-              setStatus(event.target.value as Status | "");
+              const next = event.target.value as Status | "";
+              setStatus(next);
               setPage(1);
+              syncFilters(next, priority);
             }}
           >
             <option value="">{t("tickets.all")}</option>
@@ -114,8 +148,10 @@ export function TicketListPage() {
             id="filter-priority"
             value={priority}
             onChange={(event) => {
-              setPriority(event.target.value as Priority | "");
+              const next = event.target.value as Priority | "";
+              setPriority(next);
               setPage(1);
+              syncFilters(status, next);
             }}
           >
             <option value="">{t("tickets.all")}</option>
@@ -157,6 +193,7 @@ export function TicketListPage() {
           ) : (
             <div className="table-wrap">
               <table className="table">
+                <caption className="sr-only">{t("tickets.title")}</caption>
                 <thead>
                   <tr>
                     <th scope="col">{t("tickets.columnReference")}</th>
@@ -172,24 +209,26 @@ export function TicketListPage() {
                 <tbody>
                   {tickets.data.map((ticket) => (
                     <tr key={ticket.id}>
-                      <td>
+                      <td data-label={t("tickets.columnReference")}>
                         <Link className="table__ref" to={`/tickets/${ticket.id}`}>
                           {ticket.reference}
                         </Link>
                       </td>
-                      <td>
+                      <td data-label={t("tickets.columnTitle")} className="cell--title">
                         <Link className="table__title" to={`/tickets/${ticket.id}`}>
                           {ticket.title}
                         </Link>
                       </td>
-                      <td>
+                      <td data-label={t("tickets.columnStatus")}>
                         <StatusBadge status={ticket.status} />
                       </td>
-                      <td>
+                      <td data-label={t("tickets.columnPriority")}>
                         <PriorityBadge priority={ticket.priority} />
                       </td>
-                      <td>{ticket.assignedTo?.name ?? t("tickets.unassigned")}</td>
-                      <td>
+                      <td data-label={t("tickets.columnAssignee")}>
+                        {ticket.assignedTo?.name ?? t("tickets.unassigned")}
+                      </td>
+                      <td data-label={t("tickets.columnDue")}>
                         <span className={isOverdue(ticket.dueAt, ticket.status) ? "due due--overdue" : "due"}>
                           {formatDateTime(ticket.dueAt)}
                         </span>
